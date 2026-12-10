@@ -32,7 +32,7 @@
   function rail() { return document.getElementById("rail") || document; }
   function segs() {
     var s = Array.prototype.slice.call(rail().querySelectorAll(".seg[id^=seg]"));
-    ["segRead", "segZones", "segDuct"].forEach(function (id) {   // on-stage: read=off|on|big, zones=off|on, duct=off|on
+    ["segRead", "segZones", "segDuct", "segWire"].forEach(function (id) {   // on-stage: read=off|on|big, zones=off|on, duct=off|on, wire=off|on
       var el = document.getElementById(id); if (el) s.push(el);
     });
     return s;

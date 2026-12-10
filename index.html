@@ -350,7 +350,7 @@ table.hin-t{min-width:640px}
 </style>
 </head>
 <body>
-<div id="app" data-build="2026-12-10-1">
+<div id="app" data-build="2026-12-10-2">
   <div id="stage">
     <canvas id="scene" aria-label="3D model of the clean-room test rig"></canvas>
 
@@ -363,8 +363,8 @@ table.hin-t{min-width:640px}
         <div class="key"><span class="sw" style="background:var(--return)"></span><b>Exhaust air</b></div>
         <div class="key"><span class="sw" style="background:var(--mix)"></span><b>Supply air (100 % fresh)</b></div>
         <div class="key"><span class="sw" style="background:var(--refrig)"></span><b>Refrigerant</b></div>
-        <div class="key"><span class="sw" style="background:var(--sig-in)"></span><b>PCB: sensor signal</b></div>
-        <div class="key"><span class="sw" style="background:var(--sig-out)"></span><b>PCB: drive signal</b></div>
+        <div class="key keyWire" hidden><span class="sw" style="background:var(--sig-in)"></span><b>PCB: sensor signal</b></div>
+        <div class="key keyWire" hidden><span class="sw" style="background:var(--sig-out)"></span><b>PCB: drive signal</b></div>
         <div class="key"><span class="sw" style="background:var(--contam)"></span><b>Contamination: operator / pass box / dirty exhaust</b></div>
       </div>
       <div class="tscale" id="keysTemp" hidden>
@@ -496,7 +496,7 @@ table.hin-t{min-width:640px}
           <label class="chk"><input type="checkbox" id="cbZones" checked> Containment zones</label>
           <label class="chk"><input type="checkbox" id="cbArrows" checked> Flow arrows</label>
           <label class="chk"><input type="checkbox" id="cbTags"> Live sensor tags</label>
-          <label class="chk"><input type="checkbox" id="cbPcb" checked> PCB wiring</label>
+          <label class="chk"><input type="checkbox" id="cbPcb"> PCB wiring</label>
           <label class="chk"><input type="checkbox" id="cbSignals" checked> PCB signal pulses</label>
           <label class="chk"><input type="checkbox" id="cbModule" checked> Parallel recovery unit</label>
           <label class="chk"><input type="checkbox" id="cbAux" checked> Auxiliaries &amp; instruments</label>
@@ -525,7 +525,7 @@ table.hin-t{min-width:640px}
       </div>
     </aside>
 
-    <div class="rdg" role="group" aria-label="Readings, zones and duct air in the 3D view">
+    <div class="rdg" role="group" aria-label="Readings, zones, duct air and PCB wiring in the 3D view">
       <span class="rl">Readings</span>
       <div class="seg" id="segRead">
         <button data-v="off" aria-pressed="true">Hide</button>
@@ -547,6 +547,13 @@ table.hin-t{min-width:640px}
         <button data-v="on" aria-pressed="true">On</button>
       </div>
       <kbd title="Press D to show or hide the air flow in the ducts">D</kbd>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="rl">Wiring</span>
+      <div class="seg" id="segWire" title="PCB wiring harness: the FR4 strips from the main PCB to every device, with their signal pulses">
+        <button data-v="off" aria-pressed="true">Off</button>
+        <button data-v="on" aria-pressed="false">On</button>
+      </div>
+      <kbd title="Press W to show or hide the PCB wiring">W</kbd>
     </div>
     <button class="hmiTab" id="hmiTab" type="button" aria-expanded="true" aria-controls="hmi" title="Hide the HMI dock"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hide HMI-101</span></button>
     <div class="hint">Drag to orbit · scroll to zoom · shift-drag to pan · click the 3D screen for the HMI</div>
@@ -594,9 +601,9 @@ table.hin-t{min-width:640px}
 </div>
 
 <script src="assets/vendor/three.min.js"></script>
-<script src="assets/js/rig-model.js?b=2026-12-10-1"></script>
-<script src="assets/js/rig.js?b=2026-12-10-1"></script>
+<script src="assets/js/rig-model.js?b=2026-12-10-2"></script>
+<script src="assets/js/rig.js?b=2026-12-10-2"></script>
 <script src="assets/vendor/qrcode.js"></script>
-<script src="assets/js/share.js?b=2026-12-10-1"></script>
+<script src="assets/js/share.js?b=2026-12-10-2"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-10-1';
+var BUILD='2026-12-10-2';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -1794,6 +1794,9 @@ var DEV=[
   ['PT-101','in', PT.x+0.8, -BZ+TH+0.6, PT.y-2.1]
 ];
 var traceGroup=new THREE.Group(); traceGroup.userData.asm='PCB wiring harness'; rig.add(traceGroup);
+/* the harness starts hidden so every part stays in view for an audience; Wiring On (W key) shows it.
+   The CAD export always includes it. */
+var wiringOn=false; traceGroup.visible=false;
 var trTexU, trTexV;
 (function(){
   function mk(vert){
@@ -1851,7 +1854,7 @@ var sigDots=(function(){
   geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
   geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
   var mat=new THREE.PointsMaterial({size:0.9,map:dotTex,vertexColors:true,transparent:true,opacity:1,depthWrite:false});
-  var pts=new THREE.Points(geo,mat); pts.renderOrder=7; pts.frustumCulled=false; scene.add(pts);
+  var pts=new THREE.Points(geo,mat); pts.renderOrder=7; pts.frustumCulled=false; pts.visible=false; scene.add(pts);
   return {geo:geo,obj:pts,per:per,t:0};
 })();
 function updateSignals(dt){
@@ -1986,7 +1989,7 @@ var RIGLABELS=[
   {text:'Clean room',sub:'ACH = supply airflow ÷ room volume',a:W(26,30,-16),o:W(-4,14,-6),tier:'aux'},
   {text:'HMI-101 touch screen',sub:'7-inch · every set point',a:W(-38,46.8,BZ+2),o:W(-6,6,6),tier:'plant'},
   {text:'Main controller PCB',sub:'ESP32-S3 · 3 × ACS712 current',a:W(-21,PCB.y1,PCB.z+0.3),o:W(3,7,3),tier:'plant'},
-  {text:'PCB wiring harness',sub:'flat FR4 strips, no loose wires',a:W(-8,TH+0.3,-14),o:W(18,-4,-6),tier:'plant'},
+  {text:'PCB wiring harness',sub:'flat FR4 strips, no loose wires',a:W(-8,TH+0.3,-14),o:W(18,-4,-6),tier:'plant',wire:true},
   {text:'Exhaust outlet: common roof stack',sub:'both exhausts · rain cap · far from the fresh-air intake',a:W(BYP.sx,BYP.top+2.3,BYP.sz),o:W(6,3,6)},
   {text:'Acrylic enclosure',sub:'1000 × 500 × 500 mm · 5 mm PMMA',a:W(BX,BY,BZ),o:W(8,2,8)},
   {text:'Vial filling machine',sub:'along the right wall · open RABS under the LAF',a:FW(44,VF.deck+8.4,VF.z0),o:W(-6,9,-6)},
@@ -2017,6 +2020,7 @@ function buildLabels(){
   RIGLABELS.forEach(function(d){
     if(d.tier==='aux' && labelMode!=='all') return;
     if(d.tier==='plant' && labelMode==='key') return;
+    if(d.wire && !wiringOn) return;               // no harness label while the wiring is hidden
     put(d.a,d.a.clone().add(d.o),d.text,d.sub,0.00052);
   });
   if(labelMode==='plant'||labelMode==='all'){
@@ -2962,14 +2966,25 @@ function setReadings(v){
 seg('segRead',setReadings);
 document.addEventListener('keydown',function(e){
   var k=(e.key||'').toLowerCase();
-  if(e.ctrlKey||e.metaKey||e.altKey||(k!=='r'&&k!=='z'&&k!=='d')) return;
+  if(e.ctrlKey||e.metaKey||e.altKey||(k!=='r'&&k!=='z'&&k!=='d'&&k!=='w')) return;
   var tg=e.target, tn=tg&&tg.tagName; if(tn==='INPUT'||tn==='SELECT'||tn==='TEXTAREA'||(tg&&tg.isContentEditable)) return;
   if(k==='r') setReadings({on:'big',big:'off',off:'on'}[readMode]);
   else if(k==='z') setZones(!zoneGroup.visible);
+  else if(k==='w') setWiring(!wiringOn);
   else setDuctAir(!ductFlowOn);
 });
-cb('cbPcb',function(v){ traceGroup.visible=v; sigDots.obj.visible=v && $('cbSignals').checked; });
-cb('cbSignals',function(v){ sigDots.obj.visible=v && $('cbPcb').checked; });
+/* PCB wiring harness (FR4 strips + signal pulses): hidden until shown. The on-stage Wiring control,
+   the W key and the "PCB wiring" box all drive the same state. */
+function setWiring(v){
+  wiringOn=v; traceGroup.visible=v; $('cbPcb').checked=v;
+  sigDots.obj.visible=v && $('cbSignals').checked;
+  Array.prototype.forEach.call(document.querySelectorAll('#segWire button'),function(x){ x.setAttribute('aria-pressed',String((x.dataset.v==='on')===v)); });
+  Array.prototype.forEach.call(document.querySelectorAll('.keyWire'),function(x){ x.hidden=!v; });   // legend: PCB signal colours
+  if(labelMode!=='off') refreshLabels();
+}
+cb('cbPcb',setWiring);
+seg('segWire',function(v){ setWiring(v==='on'); });
+cb('cbSignals',function(v){ sigDots.obj.visible=v && wiringOn; });
 cb('cbModule',function(v){ modUnit.visible=v; });
 cb('cbAux',function(v){ aux.visible=v; });
 cb('cbDoors',function(v){ state.doors=v; doors.visible=v && state.casing!=='off'; });
@@ -3638,6 +3653,7 @@ setInterval(function(){
 /* Serialises every visible solid (world cm) so tools/build_cad.py can rebuild the
    same model as STEP solids for SolidWorks. Lines, sprites and particles are skipped. */
 window.__rigExportCAD=function(){
+  var wireShown=traceGroup.visible; traceGroup.visible=true;   // the harness is always part of the CAD, shown or not
   scene.updateMatrixWorld(true);
   var out=[], pos=new THREE.Vector3(), quat=new THREE.Quaternion(), scl=new THREE.Vector3(), mtx=new THREE.Matrix4();
   function visible(o){ for(var p=o;p;p=p.parent){ if(!p.visible || p.userData.noExport) return false; } return true; }
@@ -3680,6 +3696,7 @@ window.__rigExportCAD=function(){
       });
     }
   });
+  traceGroup.visible=wireShown;
   return out;
 };
 

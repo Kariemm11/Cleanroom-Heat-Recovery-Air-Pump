@@ -27,9 +27,9 @@ function run(season, over = {}) {
   if (over.P) Object.assign(m.P, over.P);
   if (over.rec === false) m.recovery = false;
   if (over.div) { m.loops.L3.man = true; m.loops.L3.mv = 1; }                              // exhaust held on the HEPA bypass
-  for (let i = 0; i < 36000; i++) R.step(m, 0.05);          // 30 simulated minutes, 50 ms steps
+  for (let i = 0; i < 144000; i++) R.step(m, 0.05);         // 2 simulated hours (the L8 room loop settles in ≈ 40 min), 50 ms steps
   return { m, a: { ...m.a }, pw: { ...m.pw }, kpi: { ...m.kpi }, s: { ...m.s }, act: { ...m.act },
-    mh: m.x.mh, Qrh: m.x.Qrh, Qph: m.x.Qph, Qcc: m.x.Qcc, coilSP: m.coilSP, alarms: m.alarms.map((x) => x.id) };
+    Qrh: m.x.Qrh, Qph: m.x.Qph, Qcc: m.x.Qcc, coilSP: m.coilSP, fh: m.fh, alarms: m.alarms.map((x) => x.id) };
 }
 const CASES = {
   win: run("winter"),
@@ -155,7 +155,6 @@ const COMP = {
   cool: { clean: kv(25, 2.5, vface) * 1.3, note: "wet in summer (+30 %)" },
   reheat: { clean: 10, note: "finned PTC element" },
   elim: { clean: 8, note: "droplet eliminator" },
-  steam: { clean: 3, note: "steam lance" },
   hepa: { clean: CASES.win.s.PDT102, final: 450, note: "H13; PDT-102 alarm at 450 Pa" },
   atten: { clean: 8, note: "attenuator" },
   diff: { clean: 3.0 * RHO * Math.pow(D.Qsup / 2 / 3600 / (Math.PI * 0.025 * 0.025 / 4), 2) / 2, note: "neck Ø25 mm, K 3.0" },
@@ -179,7 +178,7 @@ const pRoom = CASES.win.m.P.dp;
 // FAN-102 supply fan: AHU inlet (held at 0 Pa by FAN-101) → the BIBO terminals → clean room at +ΔP_room
 const supPath = budget([
   ["Panel filter", COMP.panel], ["Bag filter", COMP.bag], ["Pre-heat coil", COMP.pre], ["Cooling coil (wet)", COMP.cool],
-  ["Reheat coil", COMP.reheat], ["Droplet eliminator", COMP.elim], ["Steam lance", COMP.steam], ["H13 HEPA (AHU)", COMP.hepa], ["Attenuator", COMP.atten],
+  ["Reheat coil", COMP.reheat], ["Droplet eliminator", COMP.elim], ["H13 HEPA (AHU)", COMP.hepa], ["Attenuator", COMP.atten],
   ["Supply boot (duct)", dpOf("Supply boot")], ["Supply riser + branch (duct, index run)", Math.max(dpOf("Supply riser") + dpOf("Terminal drop 2"), dpOf("Supply riser → terminal-1 tee") + dpOf("Supply riser, tee 1 → LAF tee") + dpOf("LAF supply drop"))],
   ["H14 BIBO terminal", COMP.bibo], ["Terminal face screen", COMP.face], ["Clean-room pressure", pRoom],
 ]);
@@ -207,17 +206,16 @@ const bypPath = budget([
 /* --------------------------------------------------------- electrical sizing */
 const loads = [
   ["FAN-101 fresh-air compressor", 24, 0.5 + R.HW.faP, "max speed"],
-  ["FAN-102 supply fan", 24, 0.3 + R.HW.sfP, "max speed"],
+  ["FAN-102 supply fan", 24, R.HW.sfIdle + D.Qsup / 3600 * supPath.final / R.HW.sfEta, "at the final filter pressure (P = Q·Δp / η, η " + R.HW.sfEta + ")"],
   ["FAN-103 / FAN-103B exhaust fan (one runs: DV-101's end switch picks it)", 24, 0.3 + R.HW.efP, "max speed"],
   ["DV-101 spring-return actuator", 24, 4, "running ≈ 4 W, holding ≈ 2 W"],
   ["CMP-101 compressor + driver", 24, 35, "≈ 90 W cooling ÷ COP 3 + driver 5 W; start current limited by the driver"],
   ["HTR-101 PTC reheat", 24, R.HW.rhQ, "self-limiting PTC"],
-  ["HUM-101 steam humidifier", 24, R.HW.humG * R.HW.humWh, f0(R.HW.humG) + " g/h × " + R.HW.humWh + " Wh/g"],
   ["EEV-101 stepper (DRV8825, current-limited)", 24, 2, "holding current reduced after a move"],
   ["RV-101 4-way valve coil", 24, 5, "energised in one season only"],
   ["D6F flow sensors ×2", 24, 0.6, ""],
-  ["5 V rail: HMI 7\" (≈2 W), ACS712 ×3, SPS30 ×3 (≈0.4 W each)", 24, 5, "via the 24 → 5 V 3 A buck, 90 % efficient"],
-  ["3.3 V: ESP32-S3, TCA9548A, SHT31 ×3, SDP810 ×2, DS18B20 ×5", 24, 1.5, "from the 5 V rail"],
+  ["5 V rail: HMI 7\" (≈2 W), ACS712 ×3, SPS30 ×4 (≈0.4 W each)", 24, 5.4, "via the 24 → 5 V 3 A buck, 90 % efficient"],
+  ["3.3 V: ESP32-S3, TCA9548A ×2, SHT31 ×3, SDP810 ×6, DLHR-L10D, DS18B20 ×5", 24, 1.6, "from the 5 V rail"],
 ];
 const Ptotal = loads.reduce((s, l) => s + l[2], 0);
 function ipcWidth(I, dT = 10, oz = 1, external = true) {     // IPC-2221: I = k·ΔT^0.44·A^0.725, A in mil²
@@ -240,7 +238,7 @@ P();
 P("Notation: Q = volume flow (m³/h unless stated), ṁ = mass flow (kg/s), T = temperature (°C), w = humidity ratio (kg/kg dry air), C = heat-capacity rate (W/K), ΔP = pressure difference (Pa), u = actuator output (0 … 1).");
 P();
 P("## Contents");
-["1. Constants and the rig", "2. Psychrometrics", "3. Air-side model", "4. Heat-recovery cores", "5. Coils, humidifier and fan heat", "6. Air pump (heat pump) model",
+["1. Constants and the rig", "2. Psychrometrics", "3. Air-side model", "4. Heat-recovery cores", "5. Coils, supply fan and fan heat", "6. Air pump (heat pump) model",
  "7. Clean-room balances: heat, moisture, pressure, particles, ACH", "8. Control: PI loops, sequencing, interlocks, alarms", "9. Energy, baseline twin and carbon",
  "10. Operating points (computed)", "11. Duct sizing", "12. Fan selection: system pressure budgets", "13. Actuator sizing", "14. Refrigerant circuit sizing",
  "15. Electrical sizing: power budget, supply, currents, fuses, PCB traces", "16. Sensor scaling and ranges", "17. Fit check: what fits inside the scaled AHU", "18. Assumptions to verify on the real rig"].forEach((t) => P("- " + t));
@@ -261,10 +259,10 @@ tbl(["Symbol", "Value", "Meaning"], [
 P("Fan and actuator ratings used by the model (rig hardware at 100 % output):");
 P();
 tbl(["Item", "Rating"], [
-  ["FAN-102 supply fan", R.HW.sfQ + " m³/h free air, " + R.HW.sfP + " W shaft-equivalent electrical"],
+  ["FAN-102 supply fan", R.HW.sfQ + " m³/h free air and " + R.HW.sfP0 + " Pa shut-off at 100 % speed; total efficiency " + R.HW.sfEta + ", idle " + R.HW.sfIdle + " W"],
   ["FAN-101 fresh-air compressor", R.HW.faQ + " m³/h, " + R.HW.faP + " W"], ["FAN-103 / FAN-103B exhaust fan (one runs at a time)", R.HW.efQ + " m³/h, " + R.HW.efP + " W"],
   ["Pre-heat coil (air-pump condenser, winter)", R.HW.phQ + " W"], ["Cooling coil (air-pump evaporator, summer)", R.HW.ccQ + " W"],
-  ["Reheat (PTC + desuperheater)", R.HW.rhQ + " W PTC"], ["Steam humidifier", R.HW.humG + " g/h, " + R.HW.humWh + " Wh per g of steam"],
+  ["Reheat (PTC + desuperheater)", R.HW.rhQ + " W PTC"],
   ["Controls (ESP32-S3 + 7\" HMI + sensors)", R.HW.ctrlW + " W"],
 ]);
 
@@ -281,8 +279,10 @@ P();
 /* 3 */
 P("## 3. Air-side model");
 P();
-P("Fan flow follows speed, with a first-order lag (τ = 1.2 s). Fan power follows the cube law (affinity laws), plus an idle term:");
+P("FAN-101 and the exhaust fans: flow follows speed, with a first-order lag (τ = 1.2 s), and power follows the cube law (affinity laws) plus an idle term:");
 P("```\nQ_fan = Q_max · u          P_fan = P_idle + P_max · u³          (Q ∝ n, ΔP ∝ n², P ∝ n³)\n```");
+P("**FAN-102 supply fan** runs on its own curve against the supply system curve, so its speed, pressure rise (PDT-106) and power follow the filter loading. Every component of §12 is scaled from its design pressure drop at 6 m³/h (filter media ∝ Q^1.6, coils ∝ Q^1.8, ducts, eliminator, attenuator and screens ∝ Q²); the filters sit between their clean and final values by the filter loading L (0 … 1):");
+P("```\nfan curve        Δp_fan = p₀ · (u² − (Q / Q_free)²)            p₀ = " + R.HW.sfP0 + " Pa, Q_free = " + R.HW.sfQ + " m³/h\nsystem curve     Δp_sys(Q) = Σ Δp_i,design · (Q/6)^n_i + ΔP_room      Δp_filter,design = Δp_clean + L · (Δp_final − Δp_clean)\noperating point  Δp_fan(Q, u) = Δp_sys(Q)   (solved by bisection; lag τ = 1.2 s)\npower (ISO 5801) P_sf = P_idle + Q · Δp_fan / η      η = " + R.HW.sfEta + ", P_idle = " + R.HW.sfIdle + " W\n```");
 P("**100 % fresh air, once through.** The rig handles hazardous material, so nothing is recirculated: there is no mixing box, no recirculation damper and no exhaust air inside the AHU. Every m³ supplied is fresh air, and every m³ exhausted leaves through the air-pump unit's Cu plate core (or, when contaminated, through the outer HEPA):");
 P("```\nQ_fa = Q_sup              f = Q_fa / Q_sup = 1              Q_rec = 0\nQ_ex = Q_sup − Q_leak      (the room pressure set point decides Q_leak)\nQ_core = Q_ex (DV-101 to the air pump)      Q_bypass = Q_ex (DV-101 to the outer HEPA)\n```");
 P("FAN-101 and FAN-102 are in series. FAN-102 (L1) sets the supply flow; FAN-101 (L2) keeps the fresh-air header balanced, i.e. it makes FT-101 equal FT-102, so the supply fan does not have to pull the fresh air through the Cu core and filters on its own.");
@@ -307,13 +307,14 @@ P("Winter design result: T_oa = " + f1(W.a.oa) + " °C → T₁ = " + f1(W.a.t1)
 P();
 
 /* 5 */
-P("## 5. Coils, humidifier and fan heat");
+P("## 5. Coils, supply fan and fan heat");
 P();
 P("Pre-heat coil (winter; the air-pump condenser, or an electric element in the baseline):");
 P("```\nT_ph = T₁ + Q_ph / C_sup          Q_ph = u_cmp · Q_ph,max   (lag τ = 8 s)\n```");
 P("Cooling coil (summer; the air-pump evaporator) uses the **bypass-factor** method (BF = 0.15). A fraction BF of the air passes untouched and the rest leaves at the coil surface (apparatus dew point) temperature T_s. The coil duty Q_cc is split into sensible and latent parts by bisection:");
 P("```\nΔT = T_ph − T_cc            T_s = T_ph − ΔT / (1 − BF)            w_s = w_sat(T_s)\nw_cc = BF · w_oa + (1 − BF) · w_s   (only if w_oa > w_s, i.e. the coil is wet; the core passes no moisture)\nQ_lat = ṁ · h_fg · (w_oa − w_cc)        C_sup · ΔT + Q_lat = Q_cc\n```");
-P("Reheat (desuperheater first, then the PTC trim): `T_rh = T_cc + Q_rh / C_sup`. The steam humidifier is isothermal: `w_sup = w_cc + ṁ_steam / (ρ · Q_sup)`. Supply-fan heat: `T_sup = T_rh + P_sf / C_sup`.");
+P("Reheat (desuperheater first, then the PTC trim): `T_rh = T_cc + Q_rh / C_sup`. Supply-fan heat: `T_sup = T_rh + P_sf / C_sup`; all of FAN-102's electrical power ends up in the supply air (" + f1(W.pw.sf) + " W at the clean winter design point, " + f1(W.pw.sf / (D.Qsup * RHO * CP / 3600)) + " K).");
+P("**No humidifier.** The AHU has no humidifier, so the supply leaves with the cooling coil's moisture, `w_sup = w_cc` (in winter `w_sup = w_oa`: the Cu core passes no moisture). In summer the cooling coil dehumidifies (L6). In winter the room RH is not controlled: it follows the outdoor moisture and the room's own moisture gain, " + f0(W.s.MT106) + " % at the winter design point and " + f0(WX.s.MT106) + " % at −10 °C.");
 P();
 
 /* 6 */
@@ -325,7 +326,7 @@ P("**Frost limit (winter).** The evaporator may not cool the exhaust below −3 
 P("```\nQ_ev,max = C_ex · (R₂ + 3)          Q_cond,max = Q_ev,max · COP / (COP − 1)          (alarm A05 when capped)\n```");
 P("**Summer heat rejection.** The exhaust stream takes the rejected heat until it reaches 45 °C, and an outdoor condenser takes the rest. 30 % of (Q_cc + W) is available as free desuperheater reheat:");
 P("```\nQ_rej = Q_cc + W − Q_dsh,used          Q_air,max = C_ex · (45 − R₂)          Q_out = max(0, Q_rej − Q_air,max)\n```");
-P("**Exhaust on the HEPA bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer the air pump keeps cooling, with the outdoor condenser taking all the rejected heat (T_c = T_oa + 18 K).");
+P("**Exhaust on the HEPA bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer it is locked out too: its exhaust-side coil (the condenser in summer) has no air to reject the heat to, so the supply follows the outdoor air until the exhaust is clean again.");
 P();
 
 /* 7 */
@@ -363,23 +364,29 @@ tbl(["Loop", "PV → MV", "Error (normalised)", "K_p", "T_i (s)", "Output limits
   ["L3", "PT-102 → DV-101", "2-position: trip if PT102 > " + f0(W.m.P.pxTrip) + " /m³ for 5 s; reset after 60 s < " + f0(W.m.P.pxReset) + " /m³", "—", "—", "0 (air pump) / 1 (HEPA)"],
   ["L4", "TT-103 (winter) / TT-104 (summer) → CMP-101", "±(T_coil,set − PV) / 50", LP.L4.kp, LP.L4.ti, "0 … 1"],
   ["L5", "TT-105 → HTR-101", "(T_sup,set − TT105) / 50", LP.L5.kp, LP.L5.ti, "0 … 1"],
-  ["L6", "MT-106 → HUM-101 (winter) / coil reset (summer)", "±(RH_set − MT106) / 100", LP.L6.kp, LP.L6.ti, "0 … 1"],
+  ["L6", "MT-106 → cooling-coil reset (summer only; no humidifier)", "(MT106 − RH_limit) / 100; held at 0 in winter", LP.L6.kp, LP.L6.ti, "0 … 1"],
   ["L7", "PDT-101 → FAN-103", "(PDT101 − ΔP_set) / 100", LP.L7.kp, LP.L7.ti, "0 … 1"],
+  ["L8", "TT-106 → supply set point of L5 (cascade)", "(T_room,set − TT106) / 10", LP.L8.kp, LP.L8.ti, "T_sup,set winter 12 … 35 °C, summer 10 … 26 °C"],
 ]);
 P("**Sequencing and interlocks:**");
-P("- Airflow proving: `FT102 > 0.25·Q_set and FT102 > 0.5 m³/h`. Without it the compressor, PTC and humidifier stay off, and the integrators of L4 and L5 are held at ≤ 0.");
+P("- Airflow proving: `FT102 > 0.25·Q_set and FT102 > 0.5 m³/h`. Without it the compressor and the PTC stay off, and the integrators of L4 and L5 are held at ≤ 0.");
 P("- L3 is not a PI loop: it is a two-position switch with a time delay and a hold. A missing PT-102 reading counts as contaminated. DV-101 is **spring return**: with RUN off, a controller fault or a power cut it rests on the HEPA bypass (fail-safe), and the start-up begins there until the exhaust has been clean for 60 s.");
 P("- Exhaust diverted, either season: the compressor is locked out, because its exhaust-side coil (evaporator in winter, condenser in summer) has no air, and L4's integrator is held at ≤ 0.");
 P("- Summer dehumidification: `T_coil,set = T_coil,set,0 − 6 K · u_L6` (cooling-coil reset).");
-P("- Slew limits per second: fans 0.5, DV-101 0.1 (10 s stroke), compressor 0.1 (10 %/s ramp), PTC and humidifier 0.5.");
-P("- Firmware only (real hardware protection): compressor minimum off-time 180 s and minimum run 120 s. The reversing valve switches only after the compressor has been off 30 s. The humidifier is blocked when MT-105 > 85 %. The PTC is blocked if FAN-102's tach shows < 300 rpm.");
+P("- Fan heat: FAN-102 warms the air after the coils (" + f1(W.fh) + " K learnt at the clean winter design point, more when the filters load). The controller learns it from what it measures and aims the coil that much lower: `ΔT_fan ← TT105 − T_coil,PV` (lag τ = 60 s, only while the reheat is off), `T_coil,set = min(T_coil,set,0 − reset, T_sup,set − ΔT_fan − (summer ? 0.5 : 0))`.");
+P("- Slew limits per second: fans 0.5, DV-101 0.1 (10 s stroke), compressor 0.1 (10 %/s ramp), PTC 0.5.");
+P("- Firmware only (real hardware protection): compressor minimum off-time 180 s and minimum run 120 s. The reversing valve switches only after the compressor has been off 30 s.  The PTC is blocked if FAN-102's tach shows < 300 rpm.");
 P();
 tbl(["Alarm", "Condition", "Delay (s)", "Severity"], [
   ["A01", "FT-102 < 0.8 · Q_set", 20, "serious"], ["A02", "PDT-101 < 5 Pa", 25, "serious"], ["A03", "PDT-101 > 40 Pa", 15, "warning"],
-  ["A04", "|MT-106 − RH_set| > 10 %", 120, "warning"], ["A05", "evaporator at the frost limit (winter, recovery on)", 30, "warning"],
+  ["A04", "MT-106 > RH_limit + 10 % (high only: there is no humidifier)", 120, "warning"], ["A05", "evaporator at the frost limit (winter, recovery on)", 30, "warning"],
   ["A06", "PT-102 > trip level: exhaust diverted to the outer BIBO HEPA", 5, "serious"],
-  ["A07", "|TT-105 − T_sup,set| > 2 K", 90, "warning"], ["A08", "ACH < 20 /h", 30, "warning"], ["A09", "PDT-102 > 450 Pa (HEPA loaded)", 10, "warning"],
+  ["A07", "|TT-105 − T_sup,set| > 2 K", 90, "warning"], ["A08", "ACH < 20 /h", 30, "warning"], ["A09", "PDT-102 > 450 Pa (H13 HEPA final filter)", 10, "warning"],
   ["A10", "room ≥0.5 µm > 70 % of 352 000 /m³", 60, "warning"], ["A11", "room ≥0.5 µm > 352 000 /m³", 30, "serious"], ["A12", "fill point ≥0.5 µm > 3 520 /m³", 30, "serious"],
+  ["A15", "PDT-103 > 150 Pa (pre-filter final)", 10, "warning"], ["A16", "PDT-104 > 150 Pa (panel filter final)", 10, "warning"],
+  ["A17", "PDT-105 > 250 Pa (bag filter final)", 10, "warning"],
+  ["A18", "FAN-102 ≥ 15 % and PDT-106 < 0.3 · 496 · (Q_set/6)^1.6 Pa (fan not proven)", 20, "serious"],
+  ["A19", "PT-103 > 3 520 /m³ (supply air after the AHU HEPA)", 30, "serious"],
 ]);
 
 /* 9 */
@@ -388,11 +395,11 @@ P();
 P("Measured electrical power, from the current sensors and the DC bus voltage:");
 P("```\nP = V_bus · (I_CT101 + I_CT102 + I_CT103) + P_ctrl          E = ∫ P dt  [Wh]\n```");
 P("The **baseline twin** is the same rig, the same flows and the same leaving temperatures, with no recovery. It is computed from measured values only, so the firmware can run it too:");
-P("```\nT_mb = TT101         w_mb = w(TT101, MT101)         (100 % fresh air straight from outdoors, no core)\nwinter:  P_hc,base = C_sup · max(0, TT103 − T_mb)                                   (electric pre-heat)\nsummer:  P_hc,base = [C_sup · max(0, T_mb − TT104) + ṁ·h_fg · max(0, w_mb − w_cc)] / COP_base   (plain chiller, COP " + W.m.P.cop + ")\nP_base = P_hc,base + P_reheat + P_hum + P_fans + P_ctrl\nsaving = 1 − P / P_base           CO₂ [g] = E [Wh] × EF [kg/kWh]    (EF = " + W.m.P.ef + " kg/kWh, editable)\nannual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000 / Q_sup  (indicative)\n```");
+P("```\nT_mb = TT101         w_mb = w(TT101, MT101)         (100 % fresh air straight from outdoors, no core)\nwinter:  P_hc,base = C_sup · max(0, TT103 − T_mb)                                   (electric pre-heat)\nsummer:  P_hc,base = [C_sup · max(0, T_mb − TT104) + ṁ·h_fg · max(0, w_mb − w_cc)] / COP_base   (plain chiller, COP " + W.m.P.cop + ")\nP_base = P_hc,base + P_reheat + P_fans + P_ctrl\nsaving = 1 − P / P_base           CO₂ [g] = E [Wh] × EF [kg/kWh]    (EF = " + W.m.P.ef + " kg/kWh, editable)\nannual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000 / Q_sup  (indicative)\n```");
 P();
 
 /* 10 */
-P("## 10. Operating points (computed by the model, after 30 simulated minutes)");
+P("## 10. Operating points (computed by the model, after 2 simulated hours, clean filters)");
 P();
 const op = (c) => c;
 tbl(["Quantity", "Winter design", "Summer design", "Winter −10 °C", "Summer 42 °C"], [
@@ -410,7 +417,9 @@ tbl(["Quantity", "Winter design", "Summer design", "Winter −10 °C", "Summer 4
   ["COP / EER", f2(W.pw.cop), f2(S.pw.cop), f2(WX.pw.cop), f2(SX.pw.cop)],
   ["Compressor input W (W)", f1(W.pw.W), f1(S.pw.W), f1(WX.pw.W), f1(SX.pw.W)],
   ["Reheat (W) / of which desuperheater (W)", f1(W.Qrh) + " / " + f1(W.pw.Qdsh), f1(S.Qrh) + " / " + f1(S.pw.Qdsh), f1(WX.Qrh) + " / " + f1(WX.pw.Qdsh), f1(SX.Qrh) + " / " + f1(SX.pw.Qdsh)],
-  ["Steam (g/h)", f1(W.mh), f1(S.mh), f1(WX.mh), f1(SX.mh)],
+  ["FAN-102 speed (%) / pressure rise PDT-106 (Pa) / power (W)", f0(W.act.sf * 100) + " / " + f0(W.s.PDT106) + " / " + f1(W.pw.sf), f0(S.act.sf * 100) + " / " + f0(S.s.PDT106) + " / " + f1(S.pw.sf), f0(WX.act.sf * 100) + " / " + f0(WX.s.PDT106) + " / " + f1(WX.pw.sf), f0(SX.act.sf * 100) + " / " + f0(SX.s.PDT106) + " / " + f1(SX.pw.sf)],
+  [].concat(["Filter ΔP pre / panel / bag / H13 (Pa)"], [W, S, WX, SX].map((c) => f0(c.s.PDT103) + " / " + f0(c.s.PDT104) + " / " + f0(c.s.PDT105) + " / " + f0(c.s.PDT102))),
+  [].concat(["Supply duct PDT-107 (Pa) / after the AHU HEPA PT-103 (/m³)"], [W, S, WX, SX].map((c) => f0(c.s.PDT107) + " / " + f0(c.s.PT103))),
   ["Electrical power, rig (W)", f1(W.pw.total), f1(S.pw.total), f1(WX.pw.total), f1(SX.pw.total)],
   ["Electrical power, baseline twin (W)", f1(W.pw.base), f1(S.pw.base), f1(WX.pw.base), f1(SX.pw.base)],
   ["Saving", f0(W.kpi.red * 100) + " %", f0(S.kpi.red * 100) + " %", f0(WX.kpi.red * 100) + " %", f0(SX.kpi.red * 100) + " %"],
@@ -430,7 +439,7 @@ P();
 const WD = CASES.winDiv, SD = CASES.sumDiv;
 P("**Exhaust held on the HEPA bypass** (DV-101 thrown, e.g. after a release): winter supply " + f1(WD.a.sup) + " °C with " + f1(WD.pw.total) + " W (compressor locked out, PTC only" + (WD.alarms.length ? "; alarms " + WD.alarms.join(", ") : "") + "); summer supply " + f1(SD.a.sup) + " °C with " + f1(SD.pw.total) + " W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.");
 P();
-P("At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at " + f1(WX.a.ph) + " °C instead of " + f1(WX.m.P.winter.coil) + " °C, and the PTC reheat makes up the difference (" + f1(WX.Qrh) + " W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.");
+P(WX.alarms.indexOf("A05") < 0 ? "At −10 °C the evaporator stays above its frost limit in the model, so no defrost is needed at this condition. Check it on the rig with TT-108 (frost forms on a coil surface below 0 °C and below the exhaust dew point); for colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min) or electric pre-heat of the exhaust." : "At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at " + f1(WX.a.ph) + " °C instead of " + f1(WX.m.P.winter.coil) + " °C, and the PTC reheat makes up the difference (" + f1(WX.Qrh) + " W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.");
 P();
 P("Yearly at the winter design point and " + W.m.P.hours + " h: rig " + f0(W.kpi.annualKWh) + " kWh vs baseline " + f0(W.kpi.annualBaseKWh) + " kWh. At " + W.m.P.ef + " kg/kWh that is " + f1(W.kpi.annualKWh * W.m.P.ef) + " vs " + f1(W.kpi.annualBaseKWh * W.m.P.ef) + " kg CO₂ per year.");
 P();
@@ -476,6 +485,7 @@ const lowFinal = supPath.final - (COMP.panel.final - 100) - (COMP.bag.final - 16
 P("The supply path is the hardest duty, because four filter stages are in series (panel, bag, H13 and the H14 BIBO terminal). If the blower you find cannot reach " + f0(supPath.final) + " Pa, change the filters earlier: panel at 100 Pa, bag at 160 Pa, both HEPAs at 300 Pa (set the A09 limit to 300). That brings the final point down to **" + f0(lowFinal) + " Pa**, which 75–97 mm high-pressure 24 V blowers can reach. Read each BIBO terminal's ΔP on its gauge port at every filter check.");
 P();
 P("Fan affinity for retuning: `Q₂/Q₁ = n₂/n₁`, `ΔP₂/ΔP₁ = (n₂/n₁)²`, `P₂/P₁ = (n₂/n₁)³`. Air power: `P_air = Q·ΔP`. At the supply duty point this is " + f2(D.Qsup / 3600 * supPath.mid) + " W; with a small-blower total efficiency of about 15–25 % that needs " + f1(D.Qsup / 3600 * supPath.mid / 0.2) + " W electrical, which matches the " + R.HW.sfP + " W rating.");
+P("The simulator runs FAN-102 on exactly this curve (p₀ = " + R.HW.sfP0 + " Pa, Q_free = " + R.HW.sfQ + " m³/h, η = " + R.HW.sfEta + "). At " + f1(D.Qsup) + " m³/h it needs speed `u = √(Δp/p₀ + (Q/Q_free)²)`: " + f0(100 * Math.sqrt(supPath.clean / R.HW.sfP0 + Math.pow(D.Qsup / R.HW.sfQ, 2))) + " % with clean filters (" + f0(supPath.clean) + " Pa, " + f1(R.HW.sfIdle + D.Qsup / 3600 * supPath.clean / R.HW.sfEta) + " W), " + f0(100 * Math.sqrt(supPath.mid / R.HW.sfP0 + Math.pow(D.Qsup / R.HW.sfQ, 2))) + " % at mid-life (" + f0(supPath.mid) + " Pa, " + f1(R.HW.sfIdle + D.Qsup / 3600 * supPath.mid / R.HW.sfEta) + " W) and " + f0(100 * Math.sqrt(supPath.final / R.HW.sfP0 + Math.pow(D.Qsup / R.HW.sfQ, 2))) + " % at the final filter pressure (" + f0(supPath.final) + " Pa, " + f1(R.HW.sfIdle + D.Qsup / 3600 * supPath.final / R.HW.sfEta) + " W). PDT-106 reads this pressure rise; the Filter loading input on the HMI moves the filters between clean and final.");
 P();
 
 /* 13 */
@@ -498,9 +508,9 @@ P("**HTR-101 PTC reheat.** Its sizing condition is summer, reheating from the co
 P();
 const wOa = R.wFromRH(-10, 80), wR = R.wFromRH(22, 45), fMin = 1;
 const needG = (fMin * (wR - wOa) * RHO * D.Qsup - W.m.P.moist / 1000) * 1000;
-P("**HUM-101 steam humidifier.** The sizing condition is the coldest, driest winter: outdoor −10 °C / 80 % (w = " + f2(wOa * 1000) + " g/kg) and room 22 °C / 45 % (w = " + f2(wR * 1000) + " g/kg), with 100 % fresh air (f = 1; the Cu core passes no moisture):");
-P("```\nṁ_steam = f · (w_room − w_oa) · ρ · Q_sup − G_w = " + f2(fMin) + " · " + sig((wR - wOa) * 1000) + "e−3 · 1.2 · " + f1(D.Qsup) + " − " + W.m.P.moist / 1000 + " = " + f1(needG) + " g/h      model: " + f1(WX.mh) + " g/h\npower ≈ ṁ · (h_fg,100°C + c_w·ΔT) = " + f1(needG) + " · (2257 + 4.19·90) / 3600 = " + f1(needG * (2257 + 4.19 * 90) / 3600) + " W\n```");
-P("Rating " + R.HW.humG + " g/h (" + f1(R.HW.humG / Math.max(needG, 1)) + "× margin), " + f1(R.HW.humG * R.HW.humWh) + " W. Use a **steam** (boiling) humidifier, not an ultrasonic one: ultrasonic mist carries the dissolved minerals into a clean room as particles.");
+P("**No humidifier (removed from the AHU).** In winter the 100 % fresh air brings only the outdoor moisture (−10 °C / 80 %: w = " + f2(wOa * 1000) + " g/kg), so the room RH falls to " + f0(W.s.MT106) + " % at the winter design point and " + f0(WX.s.MT106) + " % at −10 °C. That is acceptable for dry processes, but it raises static and operator-comfort risks. If a minimum RH is ever required, a steam humidifier must come back. To hold 22 °C / 45 % (w = " + f2(wR * 1000) + " g/kg) at −10 °C it would need:");
+P("```\nṁ_steam = f · (w_room − w_oa) · ρ · Q_sup − G_w = " + f2(fMin) + " · " + sig((wR - wOa) * 1000) + "e−3 · 1.2 · " + f1(D.Qsup) + " − " + W.m.P.moist / 1000 + " = " + f1(needG) + " g/h      power ≈ " + f1(needG * (2257 + 4.19 * 90) / 3600) + " W\n```");
+P("Use a steam (boiling) humidifier in that case, not an ultrasonic one: ultrasonic mist carries the dissolved minerals into a clean room as particles.");
 P();
 P("**RV-101 reversing valve:** a miniature 4-way valve with a 24 V DC coil (about 5 W), switched by a logic MOSFET with a flyback diode. Switch it only with the compressor stopped and the pressures equalised (firmware: 30 s).");
 P();
@@ -533,12 +543,12 @@ P("## 15. Electrical sizing");
 P();
 tbl(["Load", "Supply", "Max power (W)", "Note"], loads.map((l) => [l[0], l[1] + " V", f1(l[2]), l[3]]).concat([["**Connected total**", "", "**" + f1(Ptotal) + "**", ""]]));
 const Pcoinc = Ptotal - R.HW.rhQ * 0 - 5;                      // RV only one season; keep conservative
-P("**Power supply.** Connected load " + f1(Ptotal) + " W. The PTC and humidifier run in winter and the PTC is light in summer, but size for all of it plus 25 %: **24 V DC, ≥ " + f0(Math.ceil(Ptotal * 1.25 / 10) * 10) + " W (" + f1(Math.ceil(Ptotal * 1.25 / 10) * 10 / 24) + " A)**, e.g. a 150 W enclosed DIN or chassis supply. The 5 V rail comes from a 24 → 5 V 3 A buck (HMI, ACS712s and the three SPS30s). The ESP32-S3 makes its own 3.3 V.");
+P("**Power supply.** Connected load " + f1(Ptotal) + " W. The compressor and the PTC do not both run at full output, but size for all of it plus 25 %: **24 V DC, ≥ " + f0(Math.ceil(Ptotal * 1.25 / 10) * 10) + " W (" + f1(Math.ceil(Ptotal * 1.25 / 10) * 10 / 24) + " A)**, e.g. a 150 W enclosed DIN or chassis supply. The 5 V rail comes from a 24 → 5 V 3 A buck (HMI, ACS712s and the four SPS30s). The ESP32-S3 makes its own 3.3 V.");
 P();
 tbl(["Current channel", "Loads", "Max current (A)", "ACS712-05B range ±5 A", "Fuse"], [
   ["CT-101", "compressor driver", f2(25 / 24) + " (start ≈ 3 A, limited by the driver)", "OK", "3 A slow-blow"],
-  ["CT-102", "all fans + DV-101", f2((R.HW.faP + R.HW.sfP + R.HW.efP + 1 + 4) / 24), "OK", "2 A"],
-  ["CT-103", "PTC + humidifier", f2((R.HW.rhQ + R.HW.humG * R.HW.humWh) / 24), "OK", "3.15 A"],
+  ["CT-102", "all fans + DV-101", f2((R.HW.faP + loads[1][2] + R.HW.efP + 1 + 4) / 24), "OK", "2 A"],
+  ["CT-103", "PTC reheat", f2(R.HW.rhQ / 24), "OK", "2 A"],
   ["Main", "everything", f1(Ptotal / 24), "—", "8 A at the PSU output"],
 ]);
 P("**ACS712 scaling:** sensitivity 185 mV/A at V_cc = 5 V, zero at V_cc/2. A 10 k / 20 k divider brings it to the ESP32 ADC range (×0.667):");
@@ -546,11 +556,11 @@ P("```\nV_adc = 0.667 · (2.5 + 0.185 · I)      →      I = (V_adc / 0.667 −
 P("**Bus voltage:** `V_bus = V_adc · (100 k + 10 k) / 10 k = 11 · V_adc` (24 V → 2.18 V).");
 P();
 P("**PCB traces (IPC-2221, external layer, 1 oz copper, 10 °C rise):** `I = 0.048 · ΔT^0.44 · A^0.725`, with A in mil².");
-tbl(["Current (A)", "Minimum width (mm)", "Use"], [[0.1, "signals, sensors"], [0.6, "one fan"], [1.3, "PTC heater"], [2.2, "PTC + humidifier (CT-103)"], [3.0, "compressor (CT-101)"], [6.5, "main 24 V bus"]]
+tbl(["Current (A)", "Minimum width (mm)", "Use"], [[0.1, "signals, sensors"], [0.6, "one fan"], [1.3, "PTC heater (CT-103)"], [3.0, "compressor (CT-101)"], [6.5, "main 24 V bus"]]
   .map((r) => [r[0], f2(Math.max(ipcWidth(r[0]), 0.2)), r[1]]));
 P("The flat FR4 harness strips carry signals on 0.25 mm tracks, plus 24 V and 0 V on 1.0 mm tracks for loads up to 1.3 A. The PTC and the compressor get 2.5 mm tracks or a wire pair.");
 P();
-P("**Wire:** PSU to board 1.0 mm² (18 AWG). Compressor, PTC and humidifier 0.5 mm². Fans and sensors 0.14–0.25 mm² (or the FR4 strips).");
+P("**Wire:** PSU to board 1.0 mm² (18 AWG). Compressor and PTC 0.5 mm². Fans and sensors 0.14–0.25 mm² (or the FR4 strips).");
 P();
 
 /* 16 */
@@ -558,12 +568,16 @@ P("## 16. Sensor scaling and ranges");
 P();
 const vFT102 = D.Qsup / 3600 / (Math.PI * 0.028 * 0.028 / 4), vFT101 = D.Qfa / 3600 / (Math.PI * 0.023 * 0.023 / 4);
 tbl(["Tag", "Sensor", "Scaling", "Range vs design"], [
-  ["TT/MT-101, -105, -106", "SHT31 (I²C 0x44)", "T = −45 + 175·S_T/65535 °C;  RH = 100·S_RH/65535 %", "−40 … 125 °C, 0 … 100 %; ±0.2 K, ±2 % RH"],
+  ["TT/MT-101, -105, -106", "SHT31 (I²C 0x44); TT/MT-105 at the supply-air station on the riser, before the clean room", "T = −45 + 175·S_T/65535 °C;  RH = 100·S_RH/65535 %", "−40 … 125 °C, 0 … 100 %; ±0.2 K, ±2 % RH"],
   ["TT-103, 104, 107, 108, 109", "DS18B20 (1-Wire)", "T = raw / 16 °C (12-bit, 750 ms)", "−55 … 125 °C, ±0.5 K"],
   ["FT-101", "Omron D6F-W04A1 in the Ø23 mm header", "v = table(V_out); Q = k_p · v · A · 3600", "0 … 4 m/s; design " + f2(vFT101) + " m/s"],
   ["FT-102", "Omron D6F-W04A1 in the Ø28 mm riser", "same; k_p ≈ 0.82 (centre-line → mean, turbulent)", "design " + f2(vFT102) + " m/s"],
   ["PDT-101", "Sensirion SDP810-125Pa (I²C 0x25)", "ΔP = raw / scale (scale read from the sensor, 240 /Pa)", "±125 Pa; set point 15 Pa"],
-  ["PDT-102", "Sensirion SDP810-500Pa (I²C 0x25)", "ΔP = raw / scale (60 /Pa)", "±500 Pa; clean " + f0(W.s.PDT102) + " Pa, alarm 450"],
+  ["PDT-102 (H13 HEPA)", "Sensirion SDP810-500Pa (I²C 0x25, mux 1 ch3)", "ΔP = raw / scale (60 /Pa)", "±500 Pa; clean " + f0(W.s.PDT102) + " Pa, alarm 450"],
+  ["PDT-103 / -104 / -105 (pre, panel, bag filter)", "Sensirion SDP810-500Pa ×3 (I²C 0x25, mux 2 ch0–2)", "as PDT-102", "±500 Pa; clean " + f0(W.s.PDT103) + " / " + f0(W.s.PDT104) + " / " + f0(W.s.PDT105) + " Pa, alarms 150 / 150 / 250"],
+  ["PDT-106 (FAN-102 pressure rise)", "All Sensors DLHR-L10D (I²C 0x29, mux 2 ch3)", "ΔP = 1.25 · (D − 0.5·2²⁴) / 2²⁴ · 20 inH₂O · 249.09 Pa/inH₂O (check against the datasheet)", "±2 490 Pa; clean " + f0(W.s.PDT106) + " Pa, A18 below " + f0(0.3 * 496) + " Pa at 6 m³/h"],
+  ["PDT-107 (supply duct before the clean room)", "Sensirion SDP810-500Pa (I²C 0x25, mux 2 ch4)", "as PDT-102, low port open to the plant room", "±500 Pa; clean " + f0(W.s.PDT107) + " Pa"],
+  ["PT-103 (supply air after the AHU HEPA)", "Sensirion SPS30 on an isokinetic probe (I²C 0x69, mux 2 ch5)", "as PT-101", "≈ " + f0(W.s.PT103) + " /m³; A19 above 3 520 /m³; indicative only"],
   ["PT-101 (room), PT-101A (fill point)", "Sensirion SPS30 ×2 (I²C 0x69)", "N(≥0.5 µm) = (NC10 − NC0.5) · 10⁶ /m³;  N(≥5 µm) ≈ 0.57 · (NC10 − NC4.0) · 10⁶", "0 … 3 000 /cm³; indicative only (see §18)"],
   ["PT-102 (exhaust)", "Sensirion SPS30 (I²C 0x69, mux ch7)", "as PT-101", "trip " + f0(W.m.P.pxTrip) + " /m³; indicative only (§13)"],
   ["CT-101 … 103", "ACS712-05B + 10 k/20 k divider", "see §15", "±5 A"],
@@ -584,7 +598,8 @@ tbl(["Part", "Drawn in the CAD", "Typical real minimum", "Build"], [
   ["Supply / transfer / exhaust fans", "Ø6–8 mm (symbolic)", "24 V blowers from 40 × 40 mm (usually 50–75 mm)", "**mount outside the casings**, in line with the supply boot, extract and exhaust ducts"],
   ["R32 compressor + driver", "inside the AHU base (symbolic)", "Ø80–100 × 130–160 mm", "**mount on the plant-room floor** beside the AHU; the refrigerant lines run to the coils"],
   ["Liquid receiver, accumulator", "Ø7 × 15 mm, Ø7.5 × 17 mm", "≥ 15 cm³ and ≥ 20 cm³ (§14)", "**mount on the plant-room floor**, next to the compressor"],
-  ["Steam humidifier boiler", "lance only", "small boiler ≈ 40 × 40 × 60 mm", "mount outside; steam hose to the lance in the AHU"],
+  ["ΔP transmitters PDT-102 … 106 + mux 2", "on a hub board on the AHU roof", "SDP810 ≈ 22 × 14 × 13 mm ×4, DLHR-L10D ≈ 15 × 13 mm, TCA9548A breakout", "fit on a ≈ 200 × 18 mm board on the roof; Ø3 mm silicone impulse tubes to the taps"],
+  ["Supply-air station (TT/MT-105, PDT-107, PT-103)", "on the supply riser, before the clean room", "SHT31 probe, SDP810, SPS30 41 × 41 × 12 mm + isokinetic probe", "fit beside the riser"],
   ["EEV, filter-drier, sight glass", "on the AHU base", "EEV body ≈ Ø25 × 60 mm", "plant-room floor, in the liquid line"],
   ["Sensors (SHT31, DS18B20 probes, SDP810, D6F)", "as drawn", "fit (DS18B20 in Ø3–4 mm probes)", "fit"],
   ["PT-101 particle counter", "32 × 42 × 16 mm", "two SPS30 (41 × 41 × 12 mm each)", "enclosure ≈ 45 × 90 mm on the back wall"],
@@ -598,7 +613,7 @@ P();
 P("## 18. Assumptions to verify on the real rig");
 P();
 [
-  "Component pressure drops in §12 are typical values. Measure the real ones with PDT-102 and a handheld manometer, then rerun the fan check.",
+  "Component pressure drops in §12 are typical values. Read the real ones on PDT-102 … 107 with clean filters at the design flow, then rerun the fan check.",
   "Cu core effectiveness ε (" + W.m.P.e1 + " % by default). Measure T₁ with TT-109 and correct ε on the HMI. Check the plate roughness (Ra ≤ 0.8 µm) with a profilometer.",
   "Room leakage k_leak: measure Q_leak at 15 Pa (fresh minus exhaust flow at steady state) and update `HW.leakK`.",
   "Thermal mass C_room and envelope UA: run a step test (heater on, log TT-106) and fit the time constant τ = C/(UA + C_sup).",

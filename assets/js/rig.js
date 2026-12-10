@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-10-21-1';
+var BUILD='2026-12-10-1';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -96,7 +96,6 @@ function tag(o,name){ o.userData.part=name; return o; }
 
 /* fresh-air louvre: moved to the compressor intake on the left wall (model units) */
 var LZU=W2C(0,0,-14).z, LYU=W2C(0,22,0).y;
-var humGroup=null;
 
 /* ======================================================================
    AHU + heat-recovery air-pump unit, in the earlier 3D model's own units; the whole
@@ -353,18 +352,6 @@ var doors=new THREE.Group(); unit.add(doors);
     anchor:new THREE.Vector3(2.9,YS,0),off:new THREE.Vector3(-0.2,-2.4,1.2)});
 })();
 
-(function humidifier(){
-  var g=new THREE.Group();
-  var hm=std(new THREE.Color('#9fb6c7'),{m:0.85,r:0.28});
-  for(var i=0;i<3;i++) g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,1.65,10),hm),4.8,YS+0.05,-0.9+i*0.9));
-  g.add(at(box(0.14,0.14,D-0.7,hm),4.8,YS-0.82,0));
-  g.add(at(box(0.52,0.92,0.46,M.frame),4.8,Y0-0.55,Z1+0.42));
-  g.add(at(box(0.56,0.07,D-0.5,M.inner),4.8,YS-0.95,0));
-  tag(g,'Steam humidifier'); aux.add(g); humGroup=g;
-  labels.push({text:'Steam humidifier',sub:'lance bank + drip tray',tier:'aux',
-    anchor:new THREE.Vector3(4.8,YS,0),off:new THREE.Vector3(1.9,-2.2,1.0)});
-})();
-
 function attenuator(x,y,label){
   var g=new THREE.Group();
   var sm=std(T.metal.clone(),{m:0.25,r:0.85,t:true,o:0.55,side:THREE.DoubleSide});
@@ -385,20 +372,53 @@ function sensor(x,y,z,text,sub){
   labels.push({text:text,sub:sub,tier:'aux',anchor:new THREE.Vector3(x,y,z),
     off:new THREE.Vector3(0,y>0?1.3:-1.4,1.1)});
 }
-sensor( 7.2, YS+0.85, 0.75, 'Supply T + RH', 'cascade control');
 sensor(-9.4, YS+0.85, 0.75, 'TT-109 off the Cu core', 'fresh air after the non-contact pre-cooling');
 /* rig additions in the same style: the two coil-leaving sensors */
 sensor(-0.25, YS+0.85, 0.75, 'TT-103 after pre-heat', 'pre-heat coil control');
 sensor( 3.35, YS+0.85,-0.75, 'TT-104 off cooling coil', 'cooling coil control');
 
-(function gauges(){
-  var gm=std(new THREE.Color('#d7dde3'),{m:0.2,r:0.7});
-  [[-8.7,YS+0.55],[-2.0,YS+0.55],[0.3,YS+0.55],[7.0,YS+0.55]].forEach(function(p){
-    var d=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.08,18),gm);
-    d.rotation.x=Math.PI/2; at(d,p[0],p[1],Z1+0.08); tag(d,'Filter ΔP gauge'); aux.add(d);
+/* --- ΔP transmitters on every filter and on the supply fan (PDT-102 … 106). They sit on a sensor-hub board on the
+   AHU roof (I²C mux 2, TCA9548A 0x71); silicone impulse tubes run down the front to a tap before (+) and after (−)
+   each filter and the fan. Real sizes: the AHU is drawn at 1.1 cm per unit, so they look large on it. */
+var PDTS=[
+  /* tag, callout, sub, body x, + tap x, − tap x, body w, h, d (AHU units) */
+  ['PDT-103','PDT-103 pre-filter ΔP','SDP810 · 0–500 Pa · clean 40 / final 150 Pa',-8.7,-9.3,-8.2,1.8,0.9,1.27],
+  ['PDT-104','PDT-104 panel filter ΔP','SDP810 · clean 40 / final 150 Pa',-2.4,-2.5,-1.6,1.8,0.9,1.27],
+  ['PDT-105','PDT-105 bag filter ΔP','SDP810 · clean 80 / final 250 Pa',0.55,0.0,1.31,1.8,0.9,1.27],
+  ['PDT-106','PDT-106 supply fan ΔP','DLHR-L10D · ±2.5 kPa · fan proving',4.55,4.8,6.72,1.36,0.75,1.1],
+  ['PDT-102','PDT-102 HEPA final filter ΔP','SDP810 · clean 145 / final 450 Pa',6.55,6.72,7.45,1.8,0.9,1.27]
+];
+var HUB={x0:-9.95,x1:8.6,y:YT+0.12,mux:-5.5};
+(function ahuDpHub(){
+  var g=new THREE.Group(); tag(g,'AHU sensor hub: I²C mux 2 (TCA9548A 0x71)');
+  g.add(at(box(HUB.x1-HUB.x0,0.1,1.6,std(new THREE.Color('#11643c'),{m:0.3,r:0.5})),(HUB.x0+HUB.x1)/2,HUB.y-0.05,0));
+  g.add(at(box(0.55,0.14,0.55,std(new THREE.Color('#1d2328'),{m:0.2,r:0.6})),HUB.mux,HUB.y+0.07,0.2));
+  aux.add(g);
+  labels.push({text:'AHU sensor hub',sub:'I²C mux 2 · TCA9548A 0x71 · PDT-102 … 106',tier:'aux',
+    anchor:new THREE.Vector3(HUB.mux,HUB.y+0.1,0),off:new THREE.Vector3(-1.6,3.2,1.2)});
+  var bodyM=std(new THREE.Color('#e9eef2'),{m:0.1,r:0.55}), lcdM=std(new THREE.Color('#123528'),{m:0.1,r:0.4,e:0x0d3a24,ei:0.6});
+  var tubeM=std(new THREE.Color('#cfdde6'),{m:0,r:0.6,t:true,o:0.85}), tapM=std(T.metal.clone(),{m:0.8,r:0.3});
+  var up=new THREE.Vector3(0,1,0);
+  function seg(gr,a,b,r){ var d=b.clone().sub(a), L=d.length(); if(L<1e-4) return;
+    var c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,8),tubeM);
+    c.quaternion.setFromUnitVectors(up,d.normalize()); c.position.copy(a).add(b).multiplyScalar(0.5); gr.add(c); }
+  PDTS.forEach(function(p,i){
+    var x=p[3], w=p[6], h=p[7], d=p[8], by=HUB.y, sg=new THREE.Group();
+    tag(sg,p[0]+' transmitter ('+p[2].split(' · ')[0]+')');
+    sg.add(at(box(w,h,d,bodyM),x,by+h/2,0));
+    sg.add(at(box(w*0.55,h*0.45,0.03,lcdM),x,by+h*0.55,d/2+0.02));            // local LCD
+    aux.add(sg);
+    var tb=new THREE.Group(); tag(tb,p[0]+' impulse tubes + taps');
+    var zr=Z1+0.3+0.1*i, yl=YS+0.62-0.1*i;                                  // each pair on its own level, so none cross
+    [[x-w*0.3,p[4]],[x+w*0.3,p[5]]].forEach(function(q){
+      var a=new THREE.Vector3(q[0],by+h*0.3,d/2), b=new THREE.Vector3(q[0],by+h*0.3,zr), c=new THREE.Vector3(q[0],yl,zr),
+          e=new THREE.Vector3(q[1],yl,zr), f=new THREE.Vector3(q[1],yl,Z1+0.04);
+      seg(tb,a,b,0.07); seg(tb,b,c,0.07); seg(tb,c,e,0.07); seg(tb,e,f,0.07);
+      var t=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.18,10),tapM); t.rotation.x=Math.PI/2; at(t,q[1],yl,Z1+0.06); tb.add(t);
+    });
+    aux.add(tb);
+    labels.push({text:p[1],sub:p[2],tier:'aux',anchor:new THREE.Vector3(x,by+h,0),off:new THREE.Vector3((i-2)*0.5,2.1+0.7*(i%2),0.9)});
   });
-  labels.push({text:'Filter ΔP gauges',sub:'4 × 0–500 Pa',tier:'aux',
-    anchor:new THREE.Vector3(0.3,YS+0.55,Z1+0.08),off:new THREE.Vector3(-0.8,-2.6,1.3)});
 })();
 
 (function controlPanel(){
@@ -798,6 +818,7 @@ duct('Core bypass: header → AHU (baseline test)',[[HX,HY,P_AHU_OA.z],[HX,P_AHU
 })();
 /* supply: AHU supply connection → boot → riser → through the partition → ceiling void */
 var RZ=8.5, RX=-4.5, RY=44.5;
+var STN={pt:28.6, p:33.2, t:36.6};                                // supply-air station heights on the riser: PT-103, PDT-107, TT/MT-105
 rectDuct('Supply boot',3.0,2.32,8.7, -4.5,P_AHU_SUP.y,5.7);
 /* the riser feeds the bag-in/bag-out supply terminals: ceiling terminal 1, the LAF hood over the filler, and
    ceiling terminals 2 + 3 above and just behind the operator (down-flow over the operator to exhaust terminal 3) */
@@ -1018,7 +1039,7 @@ function pcbTex_draw(c,w,h){
   c.fillStyle='#f1f5f2'; c.font='bold 34px IBM Plex Mono, monospace';
   c.fillText('CLEAN-ROOM RIG CTRL  v1.0',260,705-40-610);
   c.font='22px IBM Plex Mono, monospace';
-  ['FT101','FT102','1W-A','1W-B','I2C','FAN101','FAN102','FAN103','SV101','CMP101','RV101','EEV101','HTR101','HUM101','CLEAN','PDT101']
+  ['FT101','FT102','1W-A','1W-B','I2C','FAN101','FAN102','FAN103','SV101','CMP101','RV101','EEV101','HTR101','I2C-2','CLEAN','PDT101']
     .forEach(function(s,i){ c.save(); c.translate(52+i*62,h-60); c.rotate(-Math.PI/2); c.fillText(s,0,0); c.restore(); });
   c.fillText('ESP32-S3',470,300); c.fillText('ACS712 ×3',760,170); c.fillText('24V IN',40,120); c.fillText('HMI UART',880,60);
   c.strokeStyle='#f1f5f2'; c.lineWidth=2; c.strokeRect(14,14,w-28,h-28);
@@ -1095,6 +1116,18 @@ var hmiTex, hmiCanvas, hmiScreenMesh;
   var tb=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,2.4,8),MR.pvc); tb.rotation.z=Math.PI/2;
   at(tb,-0.5,30.8,-19); tag(tb,'PDT-101 reference tube'); ctrl.add(tb);
   body('TT-108 exhaust T (DS18B20)',0.8,0.8,0.8,C2W(-18.3,0,0).x,C2W(0,MY+MH/2,0).y+0.4,C2W(0,0,MZL).z);
+  /* supply-air station on the riser, after the AHU and FT-102, just before the supply enters the clean room (the vial-
+     filling room): PT-103 particles on an isokinetic probe, PDT-107 duct static pressure, TT-105/MT-105 T + RH */
+  var fz=RZ+1.54;                                                   // the riser's front face
+  body('PT-103 supply-air particle counter (SPS30)',4.1,4.1,1.2,RX,STN.pt,fz+0.75);
+  var pr=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,2.2,10),MR.steel); pr.rotation.x=Math.PI/2;
+  at(pr,RX,STN.pt-1.4,fz-0.4); tag(pr,'PT-103 isokinetic sample probe'); ctrl.add(pr);
+  body('PDT-107 supply-duct static pressure (SDP810)',1.4,2.0,1.0,RX,STN.p,fz+0.55);
+  var tp=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.9,8),MR.pvc); tp.rotation.x=Math.PI/2;
+  at(tp,RX-0.35,STN.p-0.5,fz-0.05); tag(tp,'PDT-107 static tap'); ctrl.add(tp);
+  body('TT-105/MT-105 supply T+RH (SHT31 probe)',1.4,1.4,1.0,RX,STN.t,fz+0.55);
+  var st=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,1.7,8),MR.steel); st.rotation.x=Math.PI/2;
+  at(st,RX,STN.t,fz-0.35); tag(st,'TT-105/MT-105 probe stem'); ctrl.add(st);
 })();
 
 /* ================================================= clean-room equipment
@@ -1744,10 +1777,10 @@ var DEV=[
   ['CMP-101','out',aw(-6.2,0,0).x,4.9,aw(0,Y0-1.15,0).y],
   ['TT-104','in', aw(3.35,0,0).x,5.2,aw(0,YS+0.85,0).y],
   ['HTR-101','out',aw(3.8,0,0).x+0.6,5.2,aw(0,YS,0).y],
-  ['HUM-101','out',aw(4.8,0,0).x+0.2,5.9,aw(0,Y0-0.55,0).y],
+  ['I²C-2','in', aw(HUB.mux,0,0).x,5.3,aw(0,HUB.y+0.1,0).y],
   ['FAN-102','out',aw(6.35,0,0).x-0.3,5.2,aw(0,YS,0).y],
   ['PDT-102','in', aw(7.0,0,0).x+0.5,5.3,aw(0,YS+0.55,0).y],
-  ['TT-105','in', aw(7.2,0,0).x+1.0,5.2,aw(0,YS+0.85,0).y],
+  ['TT-105','in', RX+1.6,RZ+3.2,STN.t],
   ['FT-102','in', RX,11.3,20],
   ['TT-107','in', -14.2,EXZ+1.0,EXY+0.6],
   ['PT-102','in', -17,EXZ+1.6,EXY+1.6],
@@ -1795,6 +1828,16 @@ DEV.forEach(function(d,i){
   strip(d[0],pts,d[5]);
   SIGS.push({tag:d[0],dir:d[1],pts:pts,len:0});
 });
+/* mux 2 spurs: the bus onto the hub board, and on to the supply-air station (PDT-107, PT-103) on the riser */
+(function(){
+  var hy=aw(0,HUB.y+0.1,0).y, hx=aw(HUB.mux,0,0).x, ex=aw(HUB.x1,0,0).x, zc=aw(0,0,0).z, sx=RX-2.4, fz=RZ+1.54;
+  var spurs=[
+    ['I²C-2 hub',[W(hx,hy,5.3),W(hx,hy,zc+0.9)]],
+    ['PDT-107',[W(ex,hy,zc),W(sx,hy,zc),W(sx,hy,RZ),W(sx,STN.p,RZ),W(sx,STN.p,fz+0.55),W(RX-0.7,STN.p,fz+0.55)]],
+    ['PT-103',[W(sx,STN.pt,RZ),W(sx,STN.pt,fz+0.75),W(RX-2.05,STN.pt,fz+0.75)]]
+  ];
+  spurs.forEach(function(sp){ strip(sp[0],sp[1],'x'); SIGS.push({tag:sp[0],dir:'in',pts:sp[1],len:0}); });
+})();
 /* HMI ribbon: board top edge → through the front wall → screen */
 (function(){
   var hz=BZ-TH-0.4, hy=BY-TH-0.4;
@@ -1930,7 +1973,8 @@ var RIGLABELS=[
   {text:'Fresh-air header',sub:'→ air-pump Cu core (bypass only for the baseline test)',a:W(HX,HY+1.2,-4),o:W(-9,6,10),tier:'plant'},
   {text:'AHU · 100 % fresh air',sub:'no mixing box, no recirculation, no exhaust inside',a:C2W(1,YT,0),o:W(9,6,13)},
   {text:'Heat-recovery air-pump unit',sub:'Cu plate core · the only exhaust path',a:C2W(MXC,MY+MH/2,MZ),o:W(-6,13,-8)},
-  {text:'Supply riser',sub:'FT-102 airflow → 4 BIBO HEPA terminals',a:W(RX,32,RZ),o:W(5,5,9)},
+  {text:'Supply riser',sub:'FT-102 airflow → 4 BIBO HEPA terminals',a:W(RX,22,RZ),o:W(6,3,9)},
+  {text:'Supply-air station',sub:'before the clean room · TT/MT-105 · PDT-107 · PT-103',a:W(RX,STN.p,RZ+2.6),o:W(-12,7,6)},
   {text:'Ceiling BIBO HEPA terminal 1',sub:'H14 · bag-in/bag-out from the ceiling void',a:W(14,CEIL-0.4,0),o:W(-3,-6,13)},
   {text:'LAF hood over the filler',sub:'H14 BIBO · down-flow first air · 100 % fresh air',a:W(LAF.x1,LAF.y1,LAF.z1),o:W(4,6,10)},
   {text:'Ceiling BIBO HEPA terminals 2 + 3',sub:'H14 · above the operator · down to exhaust terminal 3',a:W(CT.x,CEIL-0.4,CT.z[1]+CT.a/2),o:W(3,5,12)},
@@ -1991,8 +2035,10 @@ var TAGDEF=[
   ['TT-101',W(HX-1.8,HY+3.4,-1.6),'in'], ['FT-101',W(HX-1.8,HY-3.2,2.4),'in'],
   ['FAN-101',W(COMP.x+1,COMP.y+6.6,COMP.z+2),'out'],
   ['TT-109',C2W(-9.4,YT+1.6,0.8),'in'], ['TT-103',C2W(-0.25,YT+3.3,0),'in'],
-  ['TT-104',C2W(3.35,YT+1.6,0),'in'], ['TT-105',C2W(7.2,YT+3.3,0),'in'],
-  ['TT-107',W(-12.6,EXY+3.6,EXZ+2),'in'], ['PDT-102',C2W(7.6,Y0-1.4,Z1+0.8),'in'],
+  ['TT-104',C2W(3.35,YT+1.6,0),'in'], ['TT-105',W(RX-8,STN.t+1.4,RZ+3),'in'],
+  ['PDT-107',W(RX-8,STN.p,RZ+3),'in'], ['PT-103',W(RX-8,STN.pt-1.4,RZ+3),'in'],
+  ['PDT-F',C2W(-5.4,YT+5.4,0),'in'], ['PDT-106',C2W(3.2,YT+5.4,0),'in'],
+  ['TT-107',W(-12.6,EXY+3.6,EXZ+2),'in'], ['PDT-102',C2W(8.2,YT+3.1,0.5),'in'],
   ['PT-102',W(-18,EXY+6.4,EXZ),'in'], ['DV-101',W(DVX-3,EXY+5.2,EXZ+3),'out'],
   ['FAN-103B',W(BYP.fx,BYP.y+4.8,BYP.z+2.5),'out'], ['FAN-102',C2W(5.0,Y0-2.9,Z1+0.9),'out'],
   ['CMP-101',C2W(-6.6,Y0-3.3,Z1+1.2),'out'], ['FAN-103',C2W(MX0+1.4,MY+MH/2+2.4,MZL),'out'],
@@ -2113,18 +2159,24 @@ var IO=[
   ['TT-109','Fresh air off the Cu core (pre-cooled / pre-heated)',function(){return sgn(m.s.TT109)+' °C';},'DS18B20 probe at the AHU inlet','1-Wire A · GPIO15','in'],
   ['TT-103','Air after pre-heat',function(){return sgn(m.s.TT103)+' °C';},'DS18B20 probe','1-Wire A · GPIO15','in'],
   ['TT-104','Air off the cooling coil',function(){return sgn(m.s.TT104)+' °C';},'DS18B20 probe','1-Wire A · GPIO15','in'],
-  ['TT-105','Final supply-air temperature',function(){return sgn(m.s.TT105)+' °C';},'SHT31 after the HEPA','I²C mux ch1 · 0x44','in'],
-  ['MT-105','Final supply-air humidity',function(){return f0(m.s.MT105)+' %';},'SHT31','I²C mux ch1','in'],
+  ['TT-105','Supply-air temperature, supply-air station before the clean room',function(){return sgn(m.s.TT105)+' °C';},'SHT31 probe in the supply riser','I²C mux ch1 · 0x44','in'],
+  ['MT-105','Supply-air humidity, supply-air station',function(){return f0(m.s.MT105)+' %';},'SHT31 (same probe)','I²C mux ch1','in'],
   ['FT-102','Final supply airflow',function(){return f2(m.s.FT102)+' m³/h';},'Omron D6F-W04A1 in the riser','ADC1_CH1 · GPIO2','in'],
   ['PDT-101','Clean-room pressure',function(){return sgn(m.s.PDT101)+' Pa';},'Sensirion SDP810-125Pa','I²C mux ch2 · 0x25','in'],
-  ['PDT-102','HEPA filter ΔP',function(){return f0(m.s.PDT102)+' Pa';},'Sensirion SDP810-500Pa','I²C mux ch3 · 0x25','in'],
+  ['PDT-102','AHU H13 HEPA final filter ΔP (final 450 Pa)',function(){return f0(m.s.PDT102)+' Pa';},'Sensirion SDP810-500Pa on the AHU sensor hub','I²C mux ch3 · 0x25','in'],
+  ['PDT-103','AHU pre-filter ΔP (final 150 Pa)',function(){return f0(m.s.PDT103)+' Pa';},'Sensirion SDP810-500Pa on the AHU sensor hub','I²C mux 2 ch0 · 0x25','in'],
+  ['PDT-104','AHU panel filter ΔP (final 150 Pa)',function(){return f0(m.s.PDT104)+' Pa';},'Sensirion SDP810-500Pa on the AHU sensor hub','I²C mux 2 ch1 · 0x25','in'],
+  ['PDT-105','AHU bag filter ΔP (final 250 Pa)',function(){return f0(m.s.PDT105)+' Pa';},'Sensirion SDP810-500Pa on the AHU sensor hub','I²C mux 2 ch2 · 0x25','in'],
+  ['PDT-106','Supply fan FAN-102 pressure rise (fan proving)',function(){return f0(m.s.PDT106)+' Pa';},'All Sensors DLHR-L10D ±2.5 kPa on the AHU sensor hub','I²C mux 2 ch3 · 0x29','in'],
+  ['PDT-107','Supply-duct static pressure before the clean room',function(){return f0(m.s.PDT107)+' Pa';},'Sensirion SDP810-500Pa at the supply-air station','I²C mux 2 ch4 · 0x25','in'],
+  ['PT-103','Supply-air particles ≥0.5 µm after the AHU HEPA',function(){return kfmt(m.s.PT103)+' /m³';},'Sensirion SPS30 on an isokinetic probe in the riser (indicative)','I²C mux 2 ch5 · 0x69','in'],
   ['TT-106','Clean-room temperature',function(){return sgn(m.s.TT106)+' °C';},'SHT31','I²C mux ch4 · 0x44','in'],
   ['MT-106','Clean-room humidity',function(){return f0(m.s.MT106)+' %';},'SHT31','I²C mux ch4','in'],
   ['TT-107','Exhaust air to the air pump',function(){return sgn(m.s.TT107)+' °C';},'DS18B20 probe on the exhaust main','1-Wire B · GPIO16','in'],
   ['TT-108','Exhaust after the air-pump coil',function(){return sgn(m.s.TT108)+' °C';},'DS18B20 probe','1-Wire B · GPIO16','in'],
   ['CT-101','Current: air-pump compressor',function(){return f2(m.s.CT101)+' A';},'ACS712-05B on the PCB','ADC1_CH3 · GPIO4','in'],
   ['CT-102','Current: fans',function(){return f2(m.s.CT102)+' A';},'ACS712-05B on the PCB','ADC1_CH4 · GPIO5','in'],
-  ['CT-103','Current: reheat + humidifier',function(){return f2(m.s.CT103)+' A';},'ACS712-05B on the PCB','ADC1_CH5 · GPIO6','in'],
+  ['CT-103','Current: PTC reheat',function(){return f2(m.s.CT103)+' A';},'ACS712-05B on the PCB','ADC1_CH5 · GPIO6','in'],
   ['VT-101','DC bus voltage',function(){return f1(m.s.VT101)+' V';},'100 k / 10 k divider','ADC1_CH6 · GPIO7','in'],
   ['PT-101','Airborne particles ≥0.5 / ≥5.0 µm: room · fill point',function(){return kfmt(m.s.PT101)+' · '+kfmt(m.s.PT101A)+' /m³';},'Laser particle counter, 2.83 L/min, 2-port manifold (room air + isokinetic fill-point probe)','I²C mux ch5 · 0x69','in'],
   ['PT-102','Exhaust particles ≥0.5 µm, before DV-101',function(){return kfmt(m.s.PT102)+' /m³ · trip '+kfmt(P.pxTrip);},'Sensirion SPS30 on the exhaust main (indicative)','I²C mux ch7 · 0x69','in'],
@@ -2137,7 +2189,6 @@ var IO=[
   ['RV-101','Reversing valve',function(){return m.season==='winter'?'heating':'cooling';},'4-way valve coil','relay · GPIO42','out'],
   ['EEV-101','Expansion valve',function(){return f0(80+m.act.cmp*400)+' steps';},'stepper EEV','STEP/DIR · GPIO13/14','out'],
   ['HTR-101','Reheat PTC element',function(){return f0(m.act.rh*100)+' %';},'24 V PTC heater','MOSFET PWM · GPIO47','out'],
-  ['HUM-101','Steam humidifier',function(){return f0(m.act.hum*100)+' %';},'24 V steam generator','MOSFET PWM · GPIO48','out'],
   ['HMI-101','Touch screen',function(){return 'online';},'7-inch HMI display','UART TX17 / RX18','out']
 ];
 function ioIndex(tag){ for(var i=0;i<IO.length;i++) if(IO[i][0]===tag) return i; return -1; }
@@ -2182,18 +2233,22 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<rect x="550" y="96" width="16" height="28" fill="var(--return)" opacity=".7" id="m-phc"/><text x="558" y="152" text-anchor="middle" class="lb">Pre-heat</text>'+
  '<rect x="602" y="96" width="16" height="28" fill="var(--fresh)" opacity=".7" id="m-ccc"/><text x="610" y="152" text-anchor="middle" class="lb">Cool</text>'+
  '<rect x="652" y="96" width="16" height="28" fill="var(--return)" opacity=".7" id="m-rhc"/><text x="660" y="152" text-anchor="middle" class="lb">Reheat</text>'+
- '<path d="M704 98v24M712 98v24M720 98v24" stroke="var(--fresh)" stroke-width="2"/><text x="712" y="152" text-anchor="middle" class="lb">Hum</text>'+
- '<circle cx="768" cy="110" r="14" class="box"/><path d="M760 104l16 12M760 116l16-12" stroke="var(--ink-dim)" stroke-width="2"/><text x="768" y="152" text-anchor="middle" class="lb">Fan</text>'+
+  '<circle cx="768" cy="110" r="14" class="box"/><path d="M760 104l16 12M760 116l16-12" stroke="var(--ink-dim)" stroke-width="2"/><text x="768" y="152" text-anchor="middle" class="lb">Fan</text>'+
  '<rect x="814" y="94" width="18" height="32" class="box"/><path d="M818 98l10 4-10 4 10 4-10 4 10 4-10 4" stroke="var(--ink-dim)" fill="none"/><text x="823" y="152" text-anchor="middle" class="lb">HEPA</text>'+
  '<text x="558" y="138" text-anchor="middle" class="val" id="m-ph">–</text>'+
  '<text x="610" y="138" text-anchor="middle" class="val" id="m-cc">–</text><text x="660" y="138" text-anchor="middle" class="val" id="m-rh">–</text>'+
- '<text x="712" y="138" text-anchor="middle" class="val" id="m-hum">–</text><text x="768" y="138" text-anchor="middle" class="val" id="m-sf">–</text>'+
+ '<text x="768" y="138" text-anchor="middle" class="val" id="m-sf">–</text>'+
+ '<text x="404" y="179" class="val" id="m-dps">–</text>'+
  '<text x="823" y="138" text-anchor="middle" class="val" id="m-hepa">–</text>'+
  '<rect class="tag" x="440" y="14" width="84" height="32" rx="4"/><text x="448" y="27" class="lb">TT-109 core</text><text x="448" y="41" class="val" id="m-tt109">–</text>'+
  '<rect class="tag" x="530" y="14" width="84" height="32" rx="4"/><text x="538" y="27" class="lb">TT-103 pre</text><text x="538" y="41" class="val" id="m-tt103">–</text>'+
  '<rect class="tag" x="620" y="14" width="84" height="32" rx="4"/><text x="628" y="27" class="lb">TT-104 coil</text><text x="628" y="41" class="val" id="m-tt104">–</text>'+
- '<rect class="tag" x="752" y="14" width="124" height="32" rx="4"/><text x="760" y="27" class="lb">TT-105 · MT-105 final</text><text x="760" y="41" class="val" id="m-tt105">–</text>'+
- '<path d="M482 46V100M572 46V100M662 46V100M840 46V100" stroke="var(--line)" stroke-dasharray="2 3"/>'+
+ '<path d="M482 46V100M572 46V100M662 46V100" stroke="var(--line)" stroke-dasharray="2 3"/>'+
+ /* supply-air station on the riser, before the clean room */
+ '<rect class="tag" x="712" y="4" width="122" height="30" rx="4"/><text x="720" y="16" class="lb">TT-105 · MT-105</text><text x="720" y="29" class="val" id="m-tt105">–</text>'+
+ '<rect class="tag" x="838" y="4" width="62" height="30" rx="4"/><text x="846" y="16" class="lb">PDT-107</text><text x="846" y="29" class="val" id="m-pdt107">–</text>'+
+ '<rect class="tag" x="998" y="4" width="106" height="30" rx="4" id="m-pt103b"/><text x="1006" y="16" class="lb">PT-103 supply</text><text x="1006" y="29" class="val" id="m-pt103">–</text>'+
+ '<text x="716" y="50" class="lb">supply-air station (riser)</text>'+
  '<rect class="tag" x="910" y="4" width="84" height="30" rx="4"/><text x="918" y="16" class="lb">FT-102</text><text x="918" y="29" class="val" id="m-ft102">–</text>'+
  /* exhaust safety: PT-102, DV-101, outer BIBO HEPA */
  '<rect class="tag" x="790" y="214" width="108" height="32" rx="4" id="m-pt102b"/><text x="798" y="227" class="lb">PT-102 exhaust</text><text x="798" y="241" class="val" id="m-pt102">–</text>'+
@@ -2224,7 +2279,7 @@ var LOOPS=[
    meta:'2-position: trip after 5 s above the trip level, back to the air pump after 60 s below the reset level. Manual: < 50 % = air pump, ≥ 50 % = HEPA bypass.'},
   {k:'L4',pv:function(){return tC(m.season==='winter'?m.s.TT103:m.s.TT104);},sp:function(){return tC(m.coilSP||P[m.season].coil);},out:'CMP-101 air-pump compressor',sens:'TT-103 / TT-104'},
   {k:'L5',pv:function(){return tC(m.s.TT105);},sp:function(){return tC(m.supSP);},out:'HTR-101 reheat coil',sens:'TT-105'},
-  {k:'L6',pv:function(){return f0(m.s.MT106)+' % RH';},sp:function(){return f0(P.rh)+' % RH';},out:'HUM-101 humidifier (winter) · coil reset (summer)',sens:'MT-106'},
+  {k:'L6',pv:function(){return f0(m.s.MT106)+' % RH';},sp:function(){return 'limit '+f0(P.rh)+' % RH';},out:'cooling-coil reset (summer dehumidification · no humidifier)',sens:'MT-106'},
   {k:'L7',pv:function(){return sgn(m.s.PDT101)+' Pa';},sp:function(){return '+'+f0(P.dp)+' Pa';},out:'FAN-103 / FAN-103B exhaust fan',sens:'PDT-101'},
   {k:'L8',pv:function(){return tC(m.s.TT106);},sp:function(){return P.tctl==='room'?tC(P[m.season].room):'off (fixed supply set point)';},out:'supply set point of L5 (and the coil set point)',sens:'TT-106'}
 ];
@@ -2253,7 +2308,7 @@ $('pane-en').innerHTML='<div class="energy">'+
   '<div class="card"><h4>Current sensors</h4>'+
     '<div class="kv"><span>CT-101 air-pump compressor</span><b id="e-ct1">–</b></div>'+
     '<div class="kv"><span>CT-102 fans</span><b id="e-ct2">–</b></div>'+
-    '<div class="kv"><span>CT-103 reheat + humidifier</span><b id="e-ct3">–</b></div>'+
+    '<div class="kv"><span>CT-103 PTC reheat</span><b id="e-ct3">–</b></div>'+
     '<div class="kv"><span>Controls (board + HMI)</span><b id="e-ctl">–</b></div>'+
     '<div class="kv"><span>VT-101 bus</span><b id="e-vt">–</b></div>'+
     '<div class="kv"><span>Total input</span><b id="e-tot">–</b></div></div>'+
@@ -2317,11 +2372,14 @@ var CHARTS=[
   {id:'co',title:'CO₂ emissions',unit:'g/h',dec:2,zero:1,ser:[['CO','this rig','--s3'],['COB','baseline twin','--s2']]},
   {id:'q',title:'Airflows',unit:'m³/h',dec:2,zero:1,ser:[['QS','FT-102 supply','--s1'],['QSP','supply set point','--s1',1],['QF','FT-101 fresh air','--s2'],['QE','exhaust fans','--s3']]},
   {id:'ach',title:'Clean-room air changes',unit:'1/h',dec:1,zero:1,ser:[['ACH','ACH = FT-102 ÷ V','--s1']]},
+  {id:'flt',title:'AHU filter ΔP (PDT-103 · 104 · 105 · 102)',unit:'Pa',dec:0,zero:1,ser:[['D103','PDT-103 pre-filter','--s4'],['D104','PDT-104 panel','--s1'],['D105','PDT-105 bag','--s3'],['D102','PDT-102 HEPA','--s2']],lim:[[150,'pre / panel final'],[250,'bag final'],[450,'HEPA final']]},
+  {id:'fan',title:'Supply fan ΔP and supply-duct pressure (PDT-106 · PDT-107)',unit:'Pa',dec:0,zero:1,ser:[['D106','PDT-106 fan rise','--s1'],['D107','PDT-107 duct before the clean room','--s2']]},
+  {id:'ps',title:'Supply air after the AHU HEPA ≥0.5 µm (PT-103)',unit:'/m³',dec:0,zero:1,ser:[['PS','PT-103 supply','--s1']],lim:[[3520,'A19 limit']]},
   {id:'dp',title:'Clean-room pressure (PDT-101)',unit:'Pa',dec:2,ser:[['DP','PDT-101','--s1'],['DPSP','set point','--s1',1]]},
   {id:'pr',title:'Room particles ≥0.5 µm (PT-101)',unit:'/m³',dec:0,zero:1,ser:[['PR','PT-101 room','--s1']],lim:[[352000,'Grade B in operation (Annex 1)']]},
   {id:'pa',title:'Fill-point particles ≥0.5 µm (PT-101)',unit:'/m³',dec:0,zero:1,ser:[['PA','PT-101 fill point','--s3']],lim:[[3520,'Grade A (Annex 1)']]},
   {id:'px',title:'Exhaust particles before DV-101 (PT-102)',unit:'/m³',dec:0,zero:1,ser:[['PX','PT-102 exhaust','--s4'],['TRIP','trip level','--bad',1],['RST','reset level','--good',1]]},
-  {id:'act',title:'Actuator outputs',unit:'%',dec:0,zero:1,ser:[['USF','FAN-102 supply','--s1'],['UFA','FAN-101 fresh air','--s2'],['UEF','FAN-103 exhaust','--s6'],['UDV','DV-101 to HEPA','--s3'],['UCM','CMP-101 air pump','--s4'],['URH','HTR-101 reheat','--s5'],['UHM','HUM-101 humidifier','--s7']]}
+  {id:'act',title:'Actuator outputs',unit:'%',dec:0,zero:1,ser:[['USF','FAN-102 supply','--s1'],['UFA','FAN-101 fresh air','--s2'],['UEF','FAN-103 exhaust','--s6'],['UDV','DV-101 to HEPA','--s3'],['UCM','CMP-101 air pump','--s4'],['URH','HTR-101 reheat','--s5']]}
 ];
 function fin(v){ return typeof v==='number' && isFinite(v); }
 function grp(v,dec){ var s=Math.abs(v).toFixed(dec), p=s.split('.'); p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,' '); return (v<0?'−':'')+p.join('.'); }
@@ -2535,7 +2593,7 @@ function drawAlarms(){
 /* Contamination containment strategy: the barriers, each with its live state */
 var BARRIERS=[
   {t:'Pressure cascade',d:'The clean room is held above the plant room and the lab, so any leak flows outward and outside air cannot get in. PDT-101 drives the exhaust fans (L7).'},
-  {t:'100 % fresh air, BIBO HEPA on every terminal',d:'Once-through fresh air only: nothing is recirculated. Panel and ePM1 bag filters and an H13 HEPA in the AHU, then an H14 bag-in/bag-out HEPA at every supply terminal (3 ceiling terminals, LAF hood) and every exhaust terminal (2 in the partition, 1 low on the right wall). Used filters are bagged out without being touched.'},
+  {t:'100 % fresh air, BIBO HEPA on every terminal',d:'Once-through fresh air only: nothing is recirculated. Pre-filter, panel and ePM1 bag filters and an H13 HEPA in the AHU, each watched by its own ΔP transmitter (PDT-103, 104, 105, 102); PT-103 counts the supply air after the AHU HEPA, before the clean room. Then an H14 bag-in/bag-out HEPA at every supply terminal (3 ceiling terminals, LAF hood) and every exhaust terminal (2 in the partition, 1 low on the right wall). Used filters are bagged out without being touched.'},
   {t:'Dilution and recovery',d:'A high air-change rate dilutes what people and the process shed. Recovery to 1 % of a peak takes 4.6 ÷ ACH hours.'},
   {t:'LAF first air at the fill point (Grade A)',d:'The filler runs under its own LAF hood (H14 BIBO, fed with 100 % fresh air). Down-flow first air reaches the needles before anything else, then sweeps down and away.'},
   {t:'Operator and product protection: down-flow over the operator',d:'Ceiling terminals 2 + 3 blow clean air down over the operator; exhaust terminal 3 at the foot of the wall behind the operator takes it straight out, so what the operator sheds goes down and away from the filler. The RABS barrier and the LAF hood keep product dust away from the operator\'s breathing zone.'},
@@ -2566,7 +2624,9 @@ function worst(a){ return a.indexOf('bad')>=0?'bad':(a.indexOf('warn')>=0?'warn'
 function updateContainment(){
   var s=m.s, a=m.a, k=m.kpi, P_=P, st=[], v=[], d={};
   var dp=s.PDT101; st[0]=dp>=10?'ok':(dp>=5?'warn':'bad'); v[0]=sgn(dp)+' Pa (set +'+f0(P_.dp)+')';
-  st[1]=s.PDT102>450?'warn':'ok'; v[1]='supply ≈ '+kfmt(a.Csup||0)+' /m³ · ΔP '+f0(s.PDT102)+' Pa';
+  var ida={}; m.alarms.forEach(function(x){ ida[x.id]=1; });
+  st[1]=ida.A19?'bad':((ida.A09||ida.A15||ida.A16||ida.A17)?'warn':'ok');
+  v[1]='after the AHU HEPA '+kfmt(s.PT103)+' /m³ (PT-103) · filter ΔP '+f0(s.PDT103)+' / '+f0(s.PDT104)+' / '+f0(s.PDT105)+' / '+f0(s.PDT102)+' Pa';
   var ach=k.ach, rec=ach>0.1?4.6/ach*60:Infinity; st[2]=ach>=40?'ok':(ach>=20?'warn':'bad');
   v[2]=f1(ach)+' ACH · 100:1 in '+(isFinite(rec)?f1(rec)+' min':'—');
   st[3]=worst([lvl(s.PT101A,3520),lvl(s.PT101A5,29)]); v[3]=kfmt(s.PT101A)+' /m³ · ≥5 µm '+f0(s.PT101A5);
@@ -2650,7 +2710,7 @@ function updateHMI(force){
   setText('k-ach',f1(k.ach)); setText('kd-ach','/h · '+f2(s.FT102)+' ÷ '+RigModel.ROOM.V.toFixed(4)+' m³');
   setText('k-dp',sgn(s.PDT101)+' Pa'); setText('kd-dp','set +'+f0(P.dp)+' Pa');
   setText('k-rt',tC(s.TT106)); setText('kd-rt',(P.tctl==='room'?'set '+tC(P[m.season].room)+' · ':'')+'supply '+tC(s.TT105));
-  setText('k-rrh',f0(s.MT106)+' %'); setText('kd-rrh','set '+f0(P.rh)+' %');
+  setText('k-rrh',f0(s.MT106)+' %'); setText('kd-rrh',(m.season==='winter'?'not controlled · ':'limit ')+f0(P.rh)+' %');
   setText('k-pt',kfmt(s.PT101)+' /m³'); setText('kd-pt',gradeOf(s.PT101,s.PT101R5).short+' · fill pt '+kfmt(s.PT101A));
   setText('k-q',f2(s.FT102)+' m³/h'); setText('kd-q','set '+f2(P.flow));
   setText('k-fa',f0(k.f*100)+' %'); setText('kd-fa',f2(s.FT101)+' m³/h');
@@ -2665,7 +2725,12 @@ function updateHMI(force){
     setText('m-tt108',tC(s.TT108));
     setText('m-ph',f0((m.season==='winter'?m.act.cmp:0)*100)+'%');
     setText('m-cc',f0((m.season==='summer'?m.act.cmp:0)*100)+'%'); setText('m-rh',f0(m.act.rh*100)+'%');
-    setText('m-hum',f0(m.act.hum*100)+'%'); setText('m-sf',f0(m.act.sf*100)+'%'); setText('m-hepa',f0(s.PDT102)+' Pa');
+    setText('m-sf',f0(m.act.sf*100)+'%'); setText('m-hepa',f0(s.PDT102)+' Pa');
+    setText('m-dps','ΔP pre '+f0(s.PDT103)+' · panel '+f0(s.PDT104)+' · bag '+f0(s.PDT105)+' · fan '+f0(s.PDT106)+' · HEPA '+f0(s.PDT102)+' Pa');
+    var aid={}; m.alarms.forEach(function(x){ aid[x.id]=1; });
+    $('m-dps').style.fill=(aid.A09||aid.A15||aid.A16||aid.A17||aid.A18)?'var(--bad)':'';
+    setText('m-pdt107',f0(s.PDT107)+' Pa'); setText('m-pt103',kfmt(s.PT103)+' /m³');
+    $('m-pt103b').style.stroke=aid.A19?'var(--bad)':'';
     setText('m-tt109',tC(s.TT109)); setText('m-tt103',tC(s.TT103)); setText('m-tt104',tC(s.TT104));
     setText('m-tt105',tC(s.TT105)+' · '+f0(s.MT105)+' %'); setText('m-ft102',f2(s.FT102)+' m³/h'); setText('m-tt107',tC(s.TT107));
     setText('m-pt102',kfmt(s.PT102)+' /m³'); setText('m-dv',m.act.dv>0.5?'→ outer HEPA':'→ air pump');
@@ -2762,8 +2827,10 @@ function updateTags(){
     'TT-101':['TT-101 · MT-101',sgn(s.TT101)+'° '+f0(s.MT101)+'%'], 'FT-101':['FT-101 fresh',f2(s.FT101)+' m³/h'],
     'FAN-101':['FAN-101 comp.',f0(A.fa*100)+' %'], 'TT-109':['TT-109 off Cu core',sgn(s.TT109)+' °C'],
     'TT-103':['TT-103 pre-heat',sgn(s.TT103)+' °C'], 'TT-104':['TT-104 coil',sgn(s.TT104)+' °C'],
-    'TT-105':['TT-105 final',sgn(s.TT105)+'° '+f0(s.MT105)+'%'], 'TT-107':['TT-107 exhaust',sgn(s.TT107)+' °C'],
+    'TT-105':['TT-105 supply',sgn(s.TT105)+'° '+f0(s.MT105)+'%'], 'TT-107':['TT-107 exhaust',sgn(s.TT107)+' °C'],
     'PDT-102':['PDT-102 HEPA',f0(s.PDT102)+' Pa'], 'PT-102':['PT-102 exhaust',kfmt(s.PT102)+' /m³'],
+    'PDT-F':['PDT-103/104/105',f0(s.PDT103)+'·'+f0(s.PDT104)+'·'+f0(s.PDT105)+' Pa'], 'PDT-106':['PDT-106 fan ΔP',f0(s.PDT106)+' Pa'],
+    'PDT-107':['PDT-107 duct',f0(s.PDT107)+' Pa'], 'PT-103':['PT-103 supply',kfmt(s.PT103)+' /m³'],
     'DV-101':['DV-101 diverter',A.dv>0.5?'→ outer HEPA':'→ air pump'], 'FAN-103B':['FAN-103B bypass',f0((A.dv>0.5?A.ef:0)*100)+' %'],
     'FAN-102':['FAN-102 supply',f0(A.sf*100)+' %'], 'CMP-101':['CMP-101 R32',f0(A.cmp*100)+' %'],
     'FAN-103':['FAN-103 exhaust',f0((A.dv>0.5?0:A.ef)*100)+' %'], 'TT-108':['TT-108 exhaust',sgn(s.TT108)+' °C'],
@@ -2774,7 +2841,8 @@ function updateTags(){
   };
   TAGS.forEach(function(t){
     var d=map[t.id]; if(!d) return;
-    var al=(t.id==='PT-102'&&alarmIds.A06)||(t.id==='DV-101'&&A.dv>0.5)||(t.id==='PT-101'&&(alarmIds.A11||alarmIds.A12))||(t.id==='PDT-101'&&(alarmIds.A02||alarmIds.A03))||(t.id==='TT-108'&&alarmIds.A05)||(t.id==='FT-102'&&alarmIds.A01);
+    var al=(t.id==='PT-102'&&alarmIds.A06)||(t.id==='DV-101'&&A.dv>0.5)||(t.id==='PT-101'&&(alarmIds.A11||alarmIds.A12))||(t.id==='PDT-101'&&(alarmIds.A02||alarmIds.A03))||(t.id==='TT-108'&&alarmIds.A05)||(t.id==='FT-102'&&alarmIds.A01)
+      ||(t.id==='PDT-F'&&(alarmIds.A15||alarmIds.A16||alarmIds.A17))||(t.id==='PDT-102'&&alarmIds.A09)||(t.id==='PDT-106'&&alarmIds.A18)||(t.id==='PT-103'&&alarmIds.A19);
     drawTag(t,d[0],d[1],al?'alarm':'');
   });
 }
@@ -2816,6 +2884,8 @@ seg('segColor',function(v){ colorMode=v; $('keysStream').hidden=v==='temp'; $('k
 /* hazard tests: a powder release at the filler (60 s), or a leaking exhaust-terminal HEPA */
 $('btnRelease').addEventListener('click',function(){ m.release=60; });
 $('btnLeak').addEventListener('click',function(){ m.hepaLeak=!m.hepaLeak; this.setAttribute('aria-pressed',String(m.hepaLeak)); });
+/* the AHU's H13 leaks (0.5 % penetration): PT-103 at the supply-air station sees it before the clean room (A19) */
+$('btnAhuLeak').addEventListener('click',function(){ m.ahuLeak=!m.ahuLeak; this.setAttribute('aria-pressed',String(m.ahuLeak)); });
 /* like Model A: clean exhaust goes through the Cu core; contaminated exhaust makes PT-102 trip and DV-101 send it to the
    outer HEPA (5 s), and once it is clean again DV-101 waits 60 s below the reset level before going back */
 seg('segExh',function(v){
@@ -2944,7 +3014,7 @@ railToggle.addEventListener('click',function(){
 /* ------------------------------------------------- editable design values */
 var FIELDS=[
   ['inFlow','flow',false,0.5,20],['inE1','e1',false,0,90],['inTrip','pxTrip',false,10,1e6],['inReset','pxReset',false,1,1e6],
-  ['inRh','rh',false,20,70],['inDp','dp',false,0,50],
+  ['inRh','rh',false,20,70],['inDp','dp',false,0,50],['inFload','fload',false,0,150],
   ['inGain','gain',false,0,40],['inGen','gen',false,0,200000],['inAmb','amb',false,0,45],['inUa','ua',false,0,20],['inVolt','volt',false,5,60],
   ['inEf','ef',false,0,1.5],['inCop','cop',false,1,8],['inHours','hours',false,100,8760],
   ['inOat','oat',true,-30,55],['inOrh','orh',true,0,100],['inRoomT','room',true,10,35],['inCoil','coil',true,4,40],['inSup','sup',true,8,40]
@@ -2985,7 +3055,8 @@ var HIN={
   coil:['Coil set point — winter: after pre-heat · summer: off the cooling coil (L4)','°C','TT-103 / TT-104',function(){ return tC(m.season==='winter'?m.s.TT103:m.s.TT104)+' · active SP '+tC(m.coilSP); }],
   sup:['Final supply-air set point (L5)','°C','TT-105',function(){ return tC(m.s.TT105)+' · active SP '+tC(m.supSP)+(P.tctl==='room'?' (set by L8)':''); }],
   flow:['Supply airflow set point (L1)','m³/h','FT-102',function(){ return f2(m.s.FT102)+' m³/h · '+f1(m.kpi.ach)+' ACH'; }],
-  rh:['Clean-room RH set point (L6)','%','MT-106',function(){ return f1(m.s.MT106)+' %'; }],
+  rh:['Clean-room RH limit (L6 dehumidifies above it in summer; no humidifier)','%','MT-106',function(){ return f1(m.s.MT106)+' %'+(m.season==='winter'?' · not controlled in winter':''); }],
+  fload:['Filter loading: AHU filters + terminal HEPAs (0 clean … 100 final ΔP)','%','PDT-102 … 107',function(){ return 'FAN-102 '+f0(m.act.sf*100)+' % · '+f0(m.s.PDT106)+' Pa · '+f1(m.pw.sf)+' W'; }],
   dp:['Clean-room pressure set point (L7)','Pa','PDT-101',function(){ return sgn(m.s.PDT101)+' Pa'; }],
   e1:['Cu plate core effectiveness','%','HX-101',function(){ return m.recovery&&m.act.dv<0.5?f1(m.pw.Qrec)+' W moved':'no exhaust on the core'; }],
   pxTrip:['PT-102 trip level, particles ≥0.5 µm (L3)','/m³','PT-102',function(){ return kfmt(m.s.PT102)+' /m³'; }],
@@ -3008,7 +3079,7 @@ function hiMirror(id){ return '<div class="seg" data-mirror="'+id+'">'+Array.pro
 function hiRow(l,h){ return '<div class="hrow"><span class="hl">'+l+'</span><div class="hc">'+h+'</div></div>'; }
 function hiTable(keys){ return '<table class="sens hin-t"><thead><tr><th>Input / set point</th><th>Tag</th><th>Value</th><th>Unit</th><th>Range</th><th>Live now</th></tr></thead><tbody>'+
   keys.map(function(k){ var f=FMAP[k]; return '<tr><td>'+esc(HIN[k][0])+'</td><td class="tg">'+HIN[k][2]+'</td><td>'+hiInput(k)+'</td><td>'+HIN[k][1]+'</td><td class="rg">'+rv(f[3])+' … '+rv(f[4])+'</td><td class="v" id="hiNow-'+k+'"></td></tr>'; }).join('')+'</tbody></table>'; }
-var SEAS=['oat','orh','room','coil','sup'], AIRK=['flow','rh','dp','e1','pxTrip','pxReset','gain','gen'], BOXK=['amb','ua','volt','ef','cop','hours'];
+var SEAS=['oat','orh','room','coil','sup'], AIRK=['flow','rh','dp','fload','e1','pxTrip','pxReset','gain','gen'], BOXK=['amb','ua','volt','ef','cop','hours'];
 $('pane-in').innerHTML='<div class="hin">'+
   '<div class="hin-bar"><button class="hbtn" id="hiCopy" type="button">Copy all inputs (paste into Excel / Word)</button>'+
   '<button class="hbtn" id="hiCsv" type="button">Inputs → CSV</button><button class="hbtn" id="hiReset" type="button">Reset to design values</button>'+
@@ -3019,7 +3090,7 @@ $('pane-in').innerHTML='<div class="hin">'+
     hiRow('Simulation','<button class="hbtn" id="hiPlay" type="button"></button><input type="range" id="hiSim" min="1" max="120" step="1" aria-label="Simulation speed"><b id="hiSimV"></b>')+
     hiRow('Season',hiMirror('segSeason'))+hiRow('Heat recovery',hiMirror('segRec'))+
     hiRow('Temperature control',hiMirror('segTctl'))+hiRow('Exhaust (PT-102 → DV-101)',hiMirror('segExh'))+
-    hiRow('Hazard tests','<button class="hbtn" id="hiRelease" type="button">Powder release at the filler (60 s)</button><button class="hbtn" id="hiLeak" type="button" aria-pressed="false">Exhaust HEPA leak</button>')+
+    hiRow('Hazard tests','<button class="hbtn" id="hiRelease" type="button">Powder release at the filler (60 s)</button><button class="hbtn" id="hiLeak" type="button" aria-pressed="false">Exhaust HEPA leak</button><button class="hbtn" id="hiAhuLeak" type="button" aria-pressed="false">AHU HEPA leak</button>')+
     '<div class="st" id="hiHaz"></div></section>'+
   '<section class="card"><h4>Temperatures and outdoor air · per season</h4><table class="sens hin-t hin-s"><thead><tr><th>Input / set point</th><th>Tag</th><th class="cw">Winter</th><th class="cs">Summer</th><th>Unit</th><th>Range</th><th>Live now (running season)</th></tr></thead><tbody>'+
     SEAS.map(function(k){ var f=FMAP[k]; return '<tr><td>'+esc(HIN[k][0])+'</td><td class="tg">'+HIN[k][2]+'</td><td class="cw">'+hiInput(k,'winter')+'</td><td class="cs">'+hiInput(k,'summer')+'</td><td>'+HIN[k][1]+'</td><td class="rg">'+rv(f[3])+' … '+rv(f[4])+'</td><td class="v" id="hiNow-'+k+'"></td></tr>'; }).join('')+
@@ -3048,7 +3119,7 @@ function hiSync(){
   $('pane-in').setAttribute('data-season',state.season);
   setText('hiRun',m.on?'Running · stop system':'Stopped · start system'); setText('hiPlay',state.playing?'Pause':'Play');
   setIfIdle($('hiSim'),state.simSpeed); setText('hiSimV',state.simSpeed+'× real time');
-  $('hiLeak').setAttribute('aria-pressed',String(!!m.hepaLeak)); setText('hiHaz',hazText());
+  $('hiLeak').setAttribute('aria-pressed',String(!!m.hepaLeak)); $('hiAhuLeak').setAttribute('aria-pressed',String(!!m.ahuLeak)); setText('hiHaz',hazText());
   Object.keys(HIN).forEach(function(k){ var fn=HIN[k][3]; setText('hiNow-'+k,fn?fn():'—'); });
 }
 var _loadFields=loadFields;
@@ -3061,6 +3132,7 @@ $('pane-in').addEventListener('click',function(e){
   else if(b.id==='hiPlay') $('btnPlay').click();
   else if(b.id==='hiRelease') $('btnRelease').click();
   else if(b.id==='hiLeak') $('btnLeak').click();
+  else if(b.id==='hiAhuLeak') $('btnAhuLeak').click();
   else if(b.id==='hiReset') $('btnReset').click();
   else if(b.id==='hiCopy') copyRows(inputRows());
   else if(b.id==='hiCsv') saveBlob('cleanroom-rig-inputs-'+stamp()+'.csv',new Blob(['﻿'+inputRows().map(function(r){ return r.map(csvCell).join(','); }).join('\n')+'\n'],{type:'text/csv;charset=utf-8'}));
@@ -3295,11 +3367,14 @@ var LOGCOLS=[
   ['supply_RH_pct',function(){return r2(m.s.MT105);}],['supply_airflow_m3h',function(){return r2(m.s.FT102);}],['supply_airflow_SP_m3h',function(){return r2(P.flow);}],
   ['room_T_C',function(){return r2(m.s.TT106);}],['room_SP_C',function(){return P.tctl==='room'?r2(P[m.season].room):'';}],['room_RH_pct',function(){return r2(m.s.MT106);}],
   ['room_RH_SP_pct',function(){return r2(P.rh);}],['room_pressure_Pa',function(){return r2(m.s.PDT101);}],['room_pressure_SP_Pa',function(){return r2(P.dp);}],['HEPA_dP_Pa',function(){return r2(m.s.PDT102);}],
+  ['PDT103_prefilter_dP_Pa',function(){return r2(m.s.PDT103);}],['PDT104_panel_filter_dP_Pa',function(){return r2(m.s.PDT104);}],
+  ['PDT105_bag_filter_dP_Pa',function(){return r2(m.s.PDT105);}],['PDT106_supply_fan_dP_Pa',function(){return r2(m.s.PDT106);}],
+  ['PDT107_supply_duct_P_Pa',function(){return r2(m.s.PDT107);}],['filter_loading_pct',function(){return r2(P.fload);}],
   ['exhaust_in_T_C',function(){return r2(m.s.TT107);}],['exhaust_out_T_C',function(){return r2(m.s.TT108);}],['exhaust_airflow_m3h',function(){return r2(m.a.Qex);}],
   ['Cu_core_heat_W',function(){return r2(m.pw.Qrec);}],['room_particles_per_m3',function(){return Math.round(m.s.PT101||0);}],['fill_point_particles_per_m3',function(){return Math.round(m.s.PT101A||0);}],
-  ['PT102_exhaust_particles_per_m3',function(){return Math.round(m.s.PT102||0);}],['PT102_trip_per_m3',function(){return r2(P.pxTrip);}],['PT102_reset_per_m3',function(){return r2(P.pxReset);}],['ACH_per_h',function(){return r2(m.kpi.ach);}],
+  ['PT102_exhaust_particles_per_m3',function(){return Math.round(m.s.PT102||0);}],['PT102_trip_per_m3',function(){return r2(P.pxTrip);}],['PT102_reset_per_m3',function(){return r2(P.pxReset);}],['PT103_supply_particles_per_m3',function(){return Math.round(m.s.PT103||0);}],['ACH_per_h',function(){return r2(m.kpi.ach);}],
   ['supply_fan_pct',function(){return r2(m.act.sf*100);}],['fresh_fan_pct',function(){return r2(m.act.fa*100);}],['exhaust_fan_pct',function(){return r2(m.act.ef*100);}],
-  ['DV101_pct',function(){return r2(m.act.dv*100);}],['compressor_pct',function(){return r2(m.act.cmp*100);}],['reheat_pct',function(){return r2(m.act.rh*100);}],['humidifier_pct',function(){return r2(m.act.hum*100);}],
+  ['DV101_pct',function(){return r2(m.act.dv*100);}],['compressor_pct',function(){return r2(m.act.cmp*100);}],['reheat_pct',function(){return r2(m.act.rh*100);}],
   ['air_pump_COP',function(){return m.act.cmp>0.01?r2(m.pw.cop):'';}],['power_W',function(){return r2(m.pw.total);}],['baseline_power_W',function(){return r2(m.pw.base);}],
   ['saving_pct',function(){return r2(m.kpi.red*100);}],['CO2_g_per_h',function(){return r2(m.kpi.co2h);}],['CO2_baseline_g_per_h',function(){return r2(m.kpi.co2hBase);}],
   ['energy_Wh',function(){return r2(m.E.act);}],['baseline_energy_Wh',function(){return r2(m.E.base);}],
@@ -3339,7 +3414,11 @@ var LOGMETA={
   after_cooling_coil_T_C:['TT-104 off the cooling coil','°C','t'],coil_SP_C:['Coil set point (active)','°C','t'],supply_T_C:['TT-105 supply air','°C','t'],
   supply_SP_C:['Supply set point (active)','°C','t'],room_T_C:['TT-106 clean room','°C','t'],room_SP_C:['Room set point','°C','t'],
   exhaust_in_T_C:['TT-107 exhaust in','°C','t'],exhaust_out_T_C:['TT-108 exhaust after the air-pump coil','°C','t'],
-  outdoor_RH_pct:['MT-101 outdoor RH','%','a'],supply_RH_pct:['MT-105 supply RH','%','a'],room_RH_pct:['MT-106 room RH','%','a'],room_RH_SP_pct:['Room RH set point','%','a'],
+  outdoor_RH_pct:['MT-101 outdoor RH','%','a'],supply_RH_pct:['MT-105 supply RH','%','a'],room_RH_pct:['MT-106 room RH','%','a'],room_RH_SP_pct:['Room RH limit (L6, summer)','%','a'],
+  PDT103_prefilter_dP_Pa:['PDT-103 AHU pre-filter ΔP','Pa','a'],PDT104_panel_filter_dP_Pa:['PDT-104 AHU panel filter ΔP','Pa','a'],
+  PDT105_bag_filter_dP_Pa:['PDT-105 AHU bag filter ΔP','Pa','a'],PDT106_supply_fan_dP_Pa:['PDT-106 supply fan pressure rise','Pa','a'],
+  PDT107_supply_duct_P_Pa:['PDT-107 supply duct before the clean room','Pa','a'],filter_loading_pct:['Filter loading (input)','%','a'],
+  PT103_supply_particles_per_m3:['PT-103 supply air after the AHU HEPA ≥0.5 µm','/m³','c'],
   fresh_air_m3h:['FT-101 fresh air','m³/h','a'],supply_airflow_m3h:['FT-102 supply air','m³/h','a'],supply_airflow_SP_m3h:['Supply airflow set point','m³/h','a'],
   exhaust_airflow_m3h:['Exhaust airflow','m³/h','a'],ACH_per_h:['Air changes per hour','1/h','a'],room_pressure_Pa:['PDT-101 room pressure','Pa','a'],
   room_pressure_SP_Pa:['Room pressure set point','Pa','a'],HEPA_dP_Pa:['PDT-102 HEPA ΔP','Pa','a'],
@@ -3347,7 +3426,7 @@ var LOGMETA={
   PT102_exhaust_particles_per_m3:['PT-102 exhaust particles ≥0.5 µm','/m³','c'],PT102_trip_per_m3:['PT-102 trip level','/m³','c'],PT102_reset_per_m3:['PT-102 reset level','/m³','c'],
   DV101_pct:['DV-101 position (100 = outer HEPA)','%','c'],
   supply_fan_pct:['FAN-102 supply fan','%','u'],fresh_fan_pct:['FAN-101 fresh-air fan','%','u'],exhaust_fan_pct:['FAN-103 exhaust fan','%','u'],
-  compressor_pct:['CMP-101 air-pump compressor','%','u'],reheat_pct:['HTR-101 reheat','%','u'],humidifier_pct:['HUM-101 humidifier','%','u'],
+  compressor_pct:['CMP-101 air-pump compressor','%','u'],reheat_pct:['HTR-101 reheat','%','u'],
   Cu_core_heat_W:['Heat moved by the Cu core','W','e'],air_pump_COP:['Air-pump COP / EER','–','e'],power_W:['Electrical power, this rig','W','e'],
   baseline_power_W:['Electrical power, baseline twin','W','e'],saving_pct:['Power saving','%','e'],CO2_g_per_h:['CO₂, this rig','g/h','e'],
   CO2_baseline_g_per_h:['CO₂, baseline twin','g/h','e'],energy_Wh:['Energy since reset, this rig','Wh','e'],baseline_energy_Wh:['Energy since reset, baseline twin','Wh','e']
@@ -3359,7 +3438,9 @@ var LOGKEY={TT101:'outdoor_T_C',TT109:'fresh_off_Cu_core_T_C',TT103:'after_prehe
   P:'power_W',Pb:'baseline_power_W',RED:'saving_pct',QREC:'Cu_core_heat_W',COP:'air_pump_COP',EA:'energy_Wh',EB:'baseline_energy_Wh',CO:'CO2_g_per_h',COB:'CO2_baseline_g_per_h',
   QS:'supply_airflow_m3h',QSP:'supply_airflow_SP_m3h',QF:'fresh_air_m3h',QE:'exhaust_airflow_m3h',ACH:'ACH_per_h',DP:'room_pressure_Pa',DPSP:'room_pressure_SP_Pa',
   PR:'room_particles_per_m3',PA:'fill_point_particles_per_m3',PX:'PT102_exhaust_particles_per_m3',TRIP:'PT102_trip_per_m3',RST:'PT102_reset_per_m3',
-  USF:'supply_fan_pct',UFA:'fresh_fan_pct',UEF:'exhaust_fan_pct',UDV:'DV101_pct',UCM:'compressor_pct',URH:'reheat_pct',UHM:'humidifier_pct'};
+  USF:'supply_fan_pct',UFA:'fresh_fan_pct',UEF:'exhaust_fan_pct',UDV:'DV101_pct',UCM:'compressor_pct',URH:'reheat_pct',
+  D102:'HEPA_dP_Pa',D103:'PDT103_prefilter_dP_Pa',D104:'PDT104_panel_filter_dP_Pa',D105:'PDT105_bag_filter_dP_Pa',
+  D106:'PDT106_supply_fan_dP_Pa',D107:'PDT107_supply_duct_P_Pa',PS:'PT103_supply_particles_per_m3'};
 var REP={title:'Clean-room heat-recovery rig: data log report',by:'Eng. Kariem Moussa',sup:'Dr. Eng. Ahmed Maher',inst:'German International University · Department of Pharmaceutical Engineering',notes:''};
 try{ var _rp=JSON.parse(localStorage.getItem('rig-report')||'null'); if(_rp) Object.keys(REP).forEach(function(k){ if(typeof _rp[k]==='string') REP[k]=_rp[k]; }); }catch(e){}
 var LOGO_SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><rect width="64" height="64" rx="14" fill="#0a1119"/><rect x="19" y="19" width="26" height="26" rx="3" transform="rotate(45 32 32)" fill="none" stroke="#e9f0f7" stroke-width="3"/><path d="M8 27H56" stroke="#49aeff" stroke-width="4" stroke-linecap="round"/><path d="M8 37H56" stroke="#ff9143" stroke-width="4" stroke-linecap="round"/></svg>';

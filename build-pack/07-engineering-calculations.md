@@ -13,7 +13,7 @@ Notation: Q = volume flow (m³/h unless stated), ṁ = mass flow (kg/s), T = tem
 - 2. Psychrometrics
 - 3. Air-side model
 - 4. Heat-recovery cores
-- 5. Coils, humidifier and fan heat
+- 5. Coils, supply fan and fan heat
 - 6. Air pump (heat pump) model
 - 7. Clean-room balances: heat, moisture, pressure, particles, ACH
 - 8. Control: PI loops, sequencing, interlocks, alarms
@@ -48,13 +48,12 @@ Fan and actuator ratings used by the model (rig hardware at 100 % output):
 
 | Item | Rating |
 |---|---|
-| FAN-102 supply fan | 18 m³/h free air, 8 W shaft-equivalent electrical |
+| FAN-102 supply fan | 18 m³/h free air and 1763 Pa shut-off at 100 % speed; total efficiency 0.2, idle 0.3 W |
 | FAN-101 fresh-air compressor | 12 m³/h, 14 W |
 | FAN-103 / FAN-103B exhaust fan (one runs at a time) | 12 m³/h, 6 W |
 | Pre-heat coil (air-pump condenser, winter) | 45 W |
 | Cooling coil (air-pump evaporator, summer) | 90 W |
 | Reheat (PTC + desuperheater) | 30 W PTC |
-| Steam humidifier | 45 g/h, 0.75 Wh per g of steam |
 | Controls (ESP32-S3 + 7" HMI + sensors) | 3.5 W |
 
 ## 2. Psychrometrics
@@ -70,13 +69,20 @@ RH  = 100 · p_w / p_ws(T),               p_w = w · P_atm / (0.622 + w)
 T_dp = 243.04 · a / (17.625 − a),          a = ln(p_w / 610.94)
 h   = 1.006·T + w·(2501 + 1.86·T)          [kJ/kg dry air]
 ```
-Check at the winter design point: outdoor -2 °C / 80 % gives w = 2.60 g/kg. The room at 23.8 °C / 45.0 % gives w = 8.24 g/kg, with a dew point of 11.2 °C.
+Check at the winter design point: outdoor -2 °C / 80 % gives w = 2.60 g/kg. The room at 22.0 °C / 16.8 % gives w = 2.74 g/kg, with a dew point of -4.3 °C.
 
 ## 3. Air-side model
 
-Fan flow follows speed, with a first-order lag (τ = 1.2 s). Fan power follows the cube law (affinity laws), plus an idle term:
+FAN-101 and the exhaust fans: flow follows speed, with a first-order lag (τ = 1.2 s), and power follows the cube law (affinity laws) plus an idle term:
 ```
 Q_fan = Q_max · u          P_fan = P_idle + P_max · u³          (Q ∝ n, ΔP ∝ n², P ∝ n³)
+```
+**FAN-102 supply fan** runs on its own curve against the supply system curve, so its speed, pressure rise (PDT-106) and power follow the filter loading. Every component of §12 is scaled from its design pressure drop at 6 m³/h (filter media ∝ Q^1.6, coils ∝ Q^1.8, ducts, eliminator, attenuator and screens ∝ Q²); the filters sit between their clean and final values by the filter loading L (0 … 1):
+```
+fan curve        Δp_fan = p₀ · (u² − (Q / Q_free)²)            p₀ = 1763 Pa, Q_free = 18 m³/h
+system curve     Δp_sys(Q) = Σ Δp_i,design · (Q/6)^n_i + ΔP_room      Δp_filter,design = Δp_clean + L · (Δp_final − Δp_clean)
+operating point  Δp_fan(Q, u) = Δp_sys(Q)   (solved by bisection; lag τ = 1.2 s)
+power (ISO 5801) P_sf = P_idle + Q · Δp_fan / η      η = 0.2, P_idle = 0.3 W
 ```
 **100 % fresh air, once through.** The rig handles hazardous material, so nothing is recirculated: there is no mixing box, no recirculation damper and no exhaust air inside the AHU. Every m³ supplied is fresh air, and every m³ exhausted leaves through the air-pump unit's Cu plate core (or, when contaminated, through the outer HEPA):
 ```
@@ -104,9 +110,9 @@ plate area A = UA / U = 0.127 m²   →   cube core of side s with (s / pitch) p
 ```
 Copper's conductivity (≈ 390 W/(m·K)) makes the plate resistance t/k ≈ 7.69e-7 m²·K/W, thousands of times smaller than the air films (1/h ≈ 0.0204), so the plate material hardly changes ε. Copper is chosen because it is non-porous and corrosion-resistant, it is naturally antimicrobial, and at **Ra ≤ 0.8 µm** (the hygienic-design limit used for cleanable surfaces, e.g. EHEDG / ASME BPE) dust and product residues do not stick and the core can be washed and decontaminated. Specify Ra ≤ 0.8 µm (cut-off 0.8 mm) on both faces of every plate, check it with a stylus profilometer, and seal the plate edges by folding and soldering or with a food-grade silicone.
 
-Winter design result: T_oa = -2.0 °C → T₁ = 12.2 °C off the Cu core; the exhaust goes 23.8 → 8.3 °C. Recovered: Q₁ = 28.5 W. Summer: 35.0 °C → 27.6 °C (non-contact pre-cooling, 14.9 W).
+Winter design result: T_oa = -2.0 °C → T₁ = 11.2 °C off the Cu core; the exhaust goes 22.0 → 7.6 °C. Recovered: Q₁ = 26.6 W. Summer: 35.0 °C → 27.3 °C (non-contact pre-cooling, 15.5 W).
 
-## 5. Coils, humidifier and fan heat
+## 5. Coils, supply fan and fan heat
 
 Pre-heat coil (winter; the air-pump condenser, or an electric element in the baseline):
 ```
@@ -118,7 +124,8 @@ Cooling coil (summer; the air-pump evaporator) uses the **bypass-factor** method
 w_cc = BF · w_oa + (1 − BF) · w_s   (only if w_oa > w_s, i.e. the coil is wet; the core passes no moisture)
 Q_lat = ṁ · h_fg · (w_oa − w_cc)        C_sup · ΔT + Q_lat = Q_cc
 ```
-Reheat (desuperheater first, then the PTC trim): `T_rh = T_cc + Q_rh / C_sup`. The steam humidifier is isothermal: `w_sup = w_cc + ṁ_steam / (ρ · Q_sup)`. Supply-fan heat: `T_sup = T_rh + P_sf / C_sup`.
+Reheat (desuperheater first, then the PTC trim): `T_rh = T_cc + Q_rh / C_sup`. Supply-fan heat: `T_sup = T_rh + P_sf / C_sup`; all of FAN-102's electrical power ends up in the supply air (4.4 W at the clean winter design point, 2.2 K).
+**No humidifier.** The AHU has no humidifier, so the supply leaves with the cooling coil's moisture, `w_sup = w_cc` (in winter `w_sup = w_oa`: the Cu core passes no moisture). In summer the cooling coil dehumidifies (L6). In winter the room RH is not controlled: it follows the outdoor moisture and the room's own moisture gain, 17 % at the winter design point and 10 % at −10 °C.
 
 ## 6. Air pump (heat pump) model
 
@@ -136,7 +143,7 @@ Q_ev,max = C_ex · (R₂ + 3)          Q_cond,max = Q_ev,max · COP / (COP − 1
 ```
 Q_rej = Q_cc + W − Q_dsh,used          Q_air,max = C_ex · (45 − R₂)          Q_out = max(0, Q_rej − Q_air,max)
 ```
-**Exhaust on the HEPA bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer the air pump keeps cooling, with the outdoor condenser taking all the rejected heat (T_c = T_oa + 18 K).
+**Exhaust on the HEPA bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer it is locked out too: its exhaust-side coil (the condenser in summer) has no air to reject the heat to, so the supply follows the outdoor air until the exhaust is clean again.
 
 ## 7. Clean-room balances
 
@@ -171,7 +178,7 @@ recovery to 1 % (100:1):  t = ln(100) / ACH = 4.6 / ACH  [h]
 exhaust after the H14 BIBO exhaust terminals (PT-102):  C_ex = C · (1 − η_H14)   (a leaking terminal: C · 0.02)
 to atmosphere:  C_dis = C_ex (to the air pump)   or   C_ex · (1 − η_H14,outer) (HEPA bypass)
 ```
-**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above 1 000 /m³ for 5 s, DV-101 throws to the outer BIBO HEPA; it returns to the air pump only after 60 s below 300 /m³. Normal running gives C_ex ≈ 6.0 /m³. Test case, a powder release at the filler of 10000000 particles/min for 60 s: the room peaks at 65000000 /m³ and PT-102 at 3 227 /m³; DV-101 throws 27 s after the start and the exhaust returns to the air pump after 4.5 min. While diverted, the discharge passes two H14 stages (terminal + outer). 
+**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above 1 000 /m³ for 5 s, DV-101 throws to the outer BIBO HEPA; it returns to the air pump only after 60 s below 300 /m³. Normal running gives C_ex ≈ 6.0 /m³. Test case, a powder release at the filler of 10000000 particles/min for 60 s: the room peaks at 65000000 /m³ and PT-102 at 3 186 /m³; DV-101 throws 28 s after the start and the exhaust returns to the air pump after 4.5 min. While diverted, the discharge passes two H14 stages (terminal + outer). 
 **Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B after the outer HEPA, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ 606 mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.
 
 Default shedding G = 12 000 /min = 720 000 /h. So C* ≈ G / Q_sup = 120 000 /m³ (Grade B in operation, limit 352 000). The model gives 120 888 /m³ in the room and 1 459 /m³ at the fill point (Grade A limit 3 520). Recovery 100:1 takes 4.4 min. EU GMP Annex 1 guides 15–20 min.
@@ -192,31 +199,38 @@ manual: u_k = MV,  I_k = MV − K_p·e_k   (bumpless return to auto)
 | L3 | PT-102 → DV-101 | 2-position: trip if PT102 > 1 000 /m³ for 5 s; reset after 60 s < 300 /m³ | — | — | 0 (air pump) / 1 (HEPA) |
 | L4 | TT-103 (winter) / TT-104 (summer) → CMP-101 | ±(T_coil,set − PV) / 50 | 1.4 | 18 | 0 … 1 |
 | L5 | TT-105 → HTR-101 | (T_sup,set − TT105) / 50 | 1.6 | 14 | 0 … 1 |
-| L6 | MT-106 → HUM-101 (winter) / coil reset (summer) | ±(RH_set − MT106) / 100 | 2 | 120 | 0 … 1 |
+| L6 | MT-106 → cooling-coil reset (summer only; no humidifier) | (MT106 − RH_limit) / 100; held at 0 in winter | 2 | 120 | 0 … 1 |
 | L7 | PDT-101 → FAN-103 | (PDT101 − ΔP_set) / 100 | 0.35 | 1.5 | 0 … 1 |
+| L8 | TT-106 → supply set point of L5 (cascade) | (T_room,set − TT106) / 10 | 1.5 | 300 | T_sup,set winter 12 … 35 °C, summer 10 … 26 °C |
 
 **Sequencing and interlocks:**
-- Airflow proving: `FT102 > 0.25·Q_set and FT102 > 0.5 m³/h`. Without it the compressor, PTC and humidifier stay off, and the integrators of L4 and L5 are held at ≤ 0.
+- Airflow proving: `FT102 > 0.25·Q_set and FT102 > 0.5 m³/h`. Without it the compressor and the PTC stay off, and the integrators of L4 and L5 are held at ≤ 0.
 - L3 is not a PI loop: it is a two-position switch with a time delay and a hold. A missing PT-102 reading counts as contaminated. DV-101 is **spring return**: with RUN off, a controller fault or a power cut it rests on the HEPA bypass (fail-safe), and the start-up begins there until the exhaust has been clean for 60 s.
 - Exhaust diverted, either season: the compressor is locked out, because its exhaust-side coil (evaporator in winter, condenser in summer) has no air, and L4's integrator is held at ≤ 0.
 - Summer dehumidification: `T_coil,set = T_coil,set,0 − 6 K · u_L6` (cooling-coil reset).
-- Slew limits per second: fans 0.5, DV-101 0.1 (10 s stroke), compressor 0.1 (10 %/s ramp), PTC and humidifier 0.5.
-- Firmware only (real hardware protection): compressor minimum off-time 180 s and minimum run 120 s. The reversing valve switches only after the compressor has been off 30 s. The humidifier is blocked when MT-105 > 85 %. The PTC is blocked if FAN-102's tach shows < 300 rpm.
+- Fan heat: FAN-102 warms the air after the coils (2.5 K learnt at the clean winter design point, more when the filters load). The controller learns it from what it measures and aims the coil that much lower: `ΔT_fan ← TT105 − T_coil,PV` (lag τ = 60 s, only while the reheat is off), `T_coil,set = min(T_coil,set,0 − reset, T_sup,set − ΔT_fan − (summer ? 0.5 : 0))`.
+- Slew limits per second: fans 0.5, DV-101 0.1 (10 s stroke), compressor 0.1 (10 %/s ramp), PTC 0.5.
+- Firmware only (real hardware protection): compressor minimum off-time 180 s and minimum run 120 s. The reversing valve switches only after the compressor has been off 30 s.  The PTC is blocked if FAN-102's tach shows < 300 rpm.
 
 | Alarm | Condition | Delay (s) | Severity |
 |---|---|---|---|
 | A01 | FT-102 < 0.8 · Q_set | 20 | serious |
 | A02 | PDT-101 < 5 Pa | 25 | serious |
 | A03 | PDT-101 > 40 Pa | 15 | warning |
-| A04 | |MT-106 − RH_set| > 10 % | 120 | warning |
+| A04 | MT-106 > RH_limit + 10 % (high only: there is no humidifier) | 120 | warning |
 | A05 | evaporator at the frost limit (winter, recovery on) | 30 | warning |
 | A06 | PT-102 > trip level: exhaust diverted to the outer BIBO HEPA | 5 | serious |
 | A07 | |TT-105 − T_sup,set| > 2 K | 90 | warning |
 | A08 | ACH < 20 /h | 30 | warning |
-| A09 | PDT-102 > 450 Pa (HEPA loaded) | 10 | warning |
+| A09 | PDT-102 > 450 Pa (H13 HEPA final filter) | 10 | warning |
 | A10 | room ≥0.5 µm > 70 % of 352 000 /m³ | 60 | warning |
 | A11 | room ≥0.5 µm > 352 000 /m³ | 30 | serious |
 | A12 | fill point ≥0.5 µm > 3 520 /m³ | 30 | serious |
+| A15 | PDT-103 > 150 Pa (pre-filter final) | 10 | warning |
+| A16 | PDT-104 > 150 Pa (panel filter final) | 10 | warning |
+| A17 | PDT-105 > 250 Pa (bag filter final) | 10 | warning |
+| A18 | FAN-102 ≥ 15 % and PDT-106 < 0.3 · 496 · (Q_set/6)^1.6 Pa (fan not proven) | 20 | serious |
+| A19 | PT-103 > 3 520 /m³ (supply air after the AHU HEPA) | 30 | serious |
 
 ## 9. Energy, baseline twin and carbon
 
@@ -229,12 +243,12 @@ The **baseline twin** is the same rig, the same flows and the same leaving tempe
 T_mb = TT101         w_mb = w(TT101, MT101)         (100 % fresh air straight from outdoors, no core)
 winter:  P_hc,base = C_sup · max(0, TT103 − T_mb)                                   (electric pre-heat)
 summer:  P_hc,base = [C_sup · max(0, T_mb − TT104) + ṁ·h_fg · max(0, w_mb − w_cc)] / COP_base   (plain chiller, COP 2.8)
-P_base = P_hc,base + P_reheat + P_hum + P_fans + P_ctrl
+P_base = P_hc,base + P_reheat + P_fans + P_ctrl
 saving = 1 − P / P_base           CO₂ [g] = E [Wh] × EF [kg/kWh]    (EF = 0.5 kg/kWh, editable)
 annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000 / Q_sup  (indicative)
 ```
 
-## 10. Operating points (computed by the model, after 30 simulated minutes)
+## 10. Operating points (computed by the model, after 2 simulated hours, clean filters)
 
 | Quantity | Winter design | Summer design | Winter −10 °C | Summer 42 °C |
 |---|---|---|---|---|
@@ -242,38 +256,40 @@ annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000
 | Supply Q_sup (m³/h) | 6.00 | 6.00 | 6.00 | 6.00 |
 | Fresh air Q_fa (m³/h) = 100 % | 6.00 | 6.00 | 6.00 | 6.00 |
 | Exhaust Q_ex (m³/h) | 5.50 | 5.50 | 5.50 | 5.50 |
-| Off the Cu plate core T₁ = TT-109 (°C) | 12.2 | 27.6 | 8.6 | 30.8 |
-| After pre-heat / cooling coil (°C) | 21.0 / 21.0 | 27.6 / 9.4 | 15.9 / 15.9 | 30.8 / 10.9 |
-| Supply T_sup (°C) | 22.0 | 15.9 | 22.0 | 16.0 |
-| Room T (°C) / RH (%) | 23.8 / 45 | 21.6 / 46 | 23.8 / 43 | 21.6 / 52 |
-| Exhaust after the air-pump coil (°C) | 0.4 | 45.0 | -3.0 | 45.0 |
-| Heat recovered by the Cu core (W) | 28.5 | 14.9 | 37.4 | 22.6 |
-| Coil duty Q_coil (W) | 17.7 | 71.9 | 14.6 | 90.0 |
-| COP / EER | 5.63 | 3.03 | 5.59 | 2.85 |
-| Compressor input W (W) | 3.2 | 23.7 | 2.6 | 31.5 |
-| Reheat (W) / of which desuperheater (W) | 1.4 / 0.0 | 12.6 / 12.6 | 11.6 / 0.0 | 9.7 / 9.7 |
-| Steam (g/h) | 39.6 | 0.0 | 45.0 | 0.0 |
-| Electrical power, rig (W) | 42.3 | 31.8 | 56.0 | 39.6 |
-| Electrical power, baseline twin (W) | 84.6 | 50.8 | 104.8 | 57.1 |
-| Saving | 50 % | 38 % | 47 % | 31 % |
-| CO₂ (g/h) rig / baseline | 21.1 / 42.3 | 15.9 / 25.4 | 28.0 / 52.4 | 19.8 / 28.5 |
-| Compressor output u_cmp | 0.39 | 0.80 | 1.00 | 1.00 |
+| Off the Cu plate core T₁ = TT-109 (°C) | 11.2 | 27.3 | 7.6 | 30.5 |
+| After pre-heat / cooling coil (°C) | 15.0 / 15.0 | 27.3 / 8.6 | 14.1 / 14.1 | 30.5 / 10.7 |
+| Supply T_sup (°C) | 17.5 | 15.0 | 17.6 | 14.9 |
+| Room T (°C) / RH (%) | 22.0 / 17 | 21.0 / 45 | 22.0 / 10 | 21.0 / 53 |
+| Exhaust after the air-pump coil (°C) | 4.1 | 45.0 | -3.0 | 45.0 |
+| Heat recovered by the Cu core (W) | 26.6 | 15.5 | 35.4 | 23.2 |
+| Coil duty Q_coil (W) | 7.7 | 74.3 | 12.9 | 90.0 |
+| COP / EER | 6.87 | 2.97 | 5.79 | 2.86 |
+| Compressor input W (W) | 1.1 | 25.0 | 2.2 | 31.5 |
+| Reheat (W) / of which desuperheater (W) | 0.7 / 0.0 | 8.5 / 8.5 | 2.7 / 0.0 | 4.1 / 4.1 |
+| FAN-102 speed (%) / pressure rise PDT-106 (Pa) / power (W) | 62 / 485 / 4.4 | 62 / 492 / 4.4 | 62 / 486 / 4.4 | 62 / 493 / 4.4 |
+| Filter ΔP pre / panel / bag / H13 (Pa) | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 |
+| Supply duct PDT-107 (Pa) / after the AHU HEPA PT-103 (/m³) | 145 / 327 | 146 / 319 | 146 / 323 | 146 / 323 |
+| Electrical power, rig (W) | 13.6 | 36.8 | 16.7 | 43.3 |
+| Electrical power, baseline twin (W) | 45.9 | 51.6 | 62.1 | 55.6 |
+| Saving | 70 % | 29 % | 73 % | 22 % |
+| CO₂ (g/h) rig / baseline | 6.8 / 22.9 | 18.4 / 25.8 | 8.3 / 31.1 | 21.7 / 27.8 |
+| Compressor output u_cmp | 0.17 | 0.83 | 1.00 | 1.00 |
 | Active alarms | none | none | A05 | none |
 
 **A/B comparison.** With 100 % fresh air there is no damper to choose the ventilation, so recovery on and the baseline test always compare the **same** fresh-air flow:
 
 | Season | Recovery on (W) | Baseline test (W) | Measured saving | Twin's baseline (W) |
 |---|---|---|---|---|
-| Winter design | 42.3 | 84.6 | 50 % | 84.6 |
-| Summer design | 31.8 | 47.9 | 34 % | 50.8 |
+| Winter design | 13.6 | 45.9 | 70 % | 45.9 |
+| Summer design | 36.8 | 48.2 | 24 % | 51.6 |
 
-The twin matches the baseline test within 2.9 W.
+The twin matches the baseline test within 3.4 W.
 
-**Exhaust held on the HEPA bypass** (DV-101 thrown, e.g. after a release): winter supply 13.2 °C with 58.9 W (compressor locked out, PTC only; alarms A07); summer supply 35.3 °C with 7.6 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
+**Exhaust held on the HEPA bypass** (DV-101 thrown, e.g. after a release): winter supply 15.1 °C with 41.3 W (compressor locked out, PTC only; alarms A07); summer supply 37.2 °C with 11.3 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
 
-At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at 15.9 °C instead of 21.0 °C, and the PTC reheat makes up the difference (11.6 W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.
+At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at 14.1 °C instead of 21.0 °C, and the PTC reheat makes up the difference (2.7 W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.
 
-Yearly at the winter design point and 8760 h: rig 370 kWh vs baseline 741 kWh. At 0.5 kg/kWh that is 185.2 vs 370.6 kg CO₂ per year.
+Yearly at the winter design point and 8760 h: rig 119 kWh vs baseline 402 kWh. At 0.5 kg/kWh that is 59.4 vs 200.9 kg CO₂ per year.
 
 ## 11. Duct sizing
 
@@ -331,7 +347,6 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 | Cooling coil (wet) | 27.3 | 27.3 | 27.3 | wet in summer (+30 %) |
 | Reheat coil | 10.0 | 10.0 | 10.0 | finned PTC element |
 | Droplet eliminator | 8.0 | 8.0 | 8.0 | droplet eliminator |
-| Steam lance | 3.0 | 3.0 | 3.0 | steam lance |
 | H13 HEPA (AHU) | 145.0 | 297.5 | 450.0 | H13; PDT-102 alarm at 450 Pa |
 | Attenuator | 8.0 | 8.0 | 8.0 | attenuator |
 | Supply boot (duct) | 2.7 | 2.7 | 2.7 |  |
@@ -339,7 +354,7 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 | H14 BIBO terminal | 120.0 | 285.0 | 450.0 | H14 BIBO terminal (supply or exhaust) |
 | Terminal face screen | 3.0 | 3.0 | 3.0 | perforated face screen |
 | Clean-room pressure | 15.0 | 15.0 | 15.0 |  |
-| **Total** | **495.7** | **953.2** | **1410.7** |  |
+| **Total** | **492.7** | **950.2** | **1407.7** |  |
 
 **FAN-101 fresh-air compressor: lab → Cu core → AHU inlet** at Q = 6.00 m³/h
 
@@ -393,14 +408,15 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 
 | Fan | Duty point (mid-life) | Must also reach (final, full speed) | Selection |
 |---|---|---|---|
-| FAN-102 supply | 6.00 m³/h at 953 Pa | 6.00 m³/h at 1 411 Pa | 24 V DC centrifugal (radial) blower, PWM + tach. Shut-off pressure ≥ 1 763 Pa, free air ≥ 18 m³/h |
+| FAN-102 supply | 6.00 m³/h at 950 Pa | 6.00 m³/h at 1 408 Pa | 24 V DC centrifugal (radial) blower, PWM + tach. Shut-off pressure ≥ 1 760 Pa, free air ≥ 18 m³/h |
 | FAN-101 fresh-air compressor | 6.00 m³/h at 296 Pa | 6.00 m³/h at 406 Pa | 24 V DC centrifugal blower, PWM + tach. Shut-off ≥ 508 Pa, free air ≥ 12 m³/h |
 | FAN-103 exhaust (air-pump unit) | 5.50 m³/h at 525 Pa | 5.50 m³/h at 745 Pa | 24 V DC blower ≥ 931 Pa shut-off, PWM + tach |
 | FAN-103B exhaust (outer HEPA) | 5.50 m³/h at 669 Pa | 5.50 m³/h at 999 Pa | 24 V DC blower ≥ 1 248 Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path |
 
-The supply path is the hardest duty, because four filter stages are in series (panel, bag, H13 and the H14 BIBO terminal). If the blower you find cannot reach 1 411 Pa, change the filters earlier: panel at 100 Pa, bag at 160 Pa, both HEPAs at 300 Pa (set the A09 limit to 300). That brings the final point down to **971 Pa**, which 75–97 mm high-pressure 24 V blowers can reach. Read each BIBO terminal's ΔP on its gauge port at every filter check.
+The supply path is the hardest duty, because four filter stages are in series (panel, bag, H13 and the H14 BIBO terminal). If the blower you find cannot reach 1 408 Pa, change the filters earlier: panel at 100 Pa, bag at 160 Pa, both HEPAs at 300 Pa (set the A09 limit to 300). That brings the final point down to **968 Pa**, which 75–97 mm high-pressure 24 V blowers can reach. Read each BIBO terminal's ΔP on its gauge port at every filter check.
 
-Fan affinity for retuning: `Q₂/Q₁ = n₂/n₁`, `ΔP₂/ΔP₁ = (n₂/n₁)²`, `P₂/P₁ = (n₂/n₁)³`. Air power: `P_air = Q·ΔP`. At the supply duty point this is 1.59 W; with a small-blower total efficiency of about 15–25 % that needs 7.9 W electrical, which matches the 8 W rating.
+Fan affinity for retuning: `Q₂/Q₁ = n₂/n₁`, `ΔP₂/ΔP₁ = (n₂/n₁)²`, `P₂/P₁ = (n₂/n₁)³`. Air power: `P_air = Q·ΔP`. At the supply duty point this is 1.58 W; with a small-blower total efficiency of about 15–25 % that needs 7.9 W electrical, which matches the 8 W rating.
+The simulator runs FAN-102 on exactly this curve (p₀ = 1763 Pa, Q_free = 18 m³/h, η = 0.2). At 6.0 m³/h it needs speed `u = √(Δp/p₀ + (Q/Q_free)²)`: 62 % with clean filters (493 Pa, 4.4 W), 81 % at mid-life (950 Pa, 8.2 W) and 95 % at the final filter pressure (1 408 Pa, 12.0 W). PDT-106 reads this pressure rise; the Filter loading input on the HMI moves the filters between clean and final.
 
 ## 13. Actuator sizing
 
@@ -414,18 +430,17 @@ Any 24 V **spring-return** on/off damper actuator has far more torque than this 
 
 **PT-102 exhaust particle sensor.** On the exhaust main between the collector and DV-101, a few duct widths before the diverter, sampling through a short isokinetic probe. On the rig it is a third SPS30 on I²C mux channel 7 (indicative only, like PT-101). In a production plant use an ISO 21501-4 remote particle counter with a 4–20 mA or Modbus output: the trip level (1 000 /m³ ≥0.5 µm) is far below what a low-cost optical sensor can resolve.
 
-**CMP-101 compressor.** The largest coil duties found are cooling 90.0 W (summer 42 °C) and heating 17.7 W (winter −10 °C). With 30 % margin the compressor needs **≥ 117 W cooling at T_e ≈ 5 °C / T_c ≈ 50 °C** and an inverter speed range of about 3 : 1. The model's capacity limits are 90 W cooling and 45 W heating. At the worst summer point u_cmp = 1.00, so the compressor is **at its limit**: choose one with more capacity.
+**CMP-101 compressor.** The largest coil duties found are cooling 90.0 W (summer 42 °C) and heating 12.9 W (winter −10 °C). With 30 % margin the compressor needs **≥ 117 W cooling at T_e ≈ 5 °C / T_c ≈ 50 °C** and an inverter speed range of about 3 : 1. The model's capacity limits are 90 W cooling and 45 W heating. At the worst summer point u_cmp = 1.00, so the compressor is **at its limit**: choose one with more capacity.
 
 > **Reality check.** The smallest commercial DC compressors (24 V miniature rotary compressors) give roughly 100–300 W of cooling at minimum speed. That is several times this rig's need, so the real compressor will cycle on and off at minimum speed. The firmware enforces a 180 s minimum off time and a 120 s minimum run time, and the receiver absorbs the charge swings. A capillary tube plus an EEV trim, or a hot-gas bypass, gives finer control. These miniature compressors are mostly made for R134a or R290. R32 versions exist but are rare, so confirm the refrigerant with the supplier and change the charge and the safety notes if you use another refrigerant.
 
-**HTR-101 PTC reheat.** Its sizing condition is summer, reheating from the coil leaving temperature to the supply set point. Model: 12.6 W at design, 9.7 W at 42 °C, less the desuperheater share. Rating 30 W, giving 3.1× margin. At 24 V that is 1.25 A, so use a self-regulating finned PTC (Curie point ≈ 120 °C) with a 130 °C thermal fuse in series.
+**HTR-101 PTC reheat.** Its sizing condition is summer, reheating from the coil leaving temperature to the supply set point. Model: 8.5 W at design, 4.1 W at 42 °C, less the desuperheater share. Rating 30 W, giving 7.3× margin. At 24 V that is 1.25 A, so use a self-regulating finned PTC (Curie point ≈ 120 °C) with a 130 °C thermal fuse in series.
 
-**HUM-101 steam humidifier.** The sizing condition is the coldest, driest winter: outdoor −10 °C / 80 % (w = 1.41 g/kg) and room 22 °C / 45 % (w = 7.38 g/kg), with 100 % fresh air (f = 1; the Cu core passes no moisture):
+**No humidifier (removed from the AHU).** In winter the 100 % fresh air brings only the outdoor moisture (−10 °C / 80 %: w = 1.41 g/kg), so the room RH falls to 17 % at the winter design point and 10 % at −10 °C. That is acceptable for dry processes, but it raises static and operator-comfort risks. If a minimum RH is ever required, a steam humidifier must come back. To hold 22 °C / 45 % (w = 7.38 g/kg) at −10 °C it would need:
 ```
-ṁ_steam = f · (w_room − w_oa) · ρ · Q_sup − G_w = 1.00 · 5.96e−3 · 1.2 · 6.0 − 0.001 = 41.9 g/h      model: 45.0 g/h
-power ≈ ṁ · (h_fg,100°C + c_w·ΔT) = 41.9 · (2257 + 4.19·90) / 3600 = 30.7 W
+ṁ_steam = f · (w_room − w_oa) · ρ · Q_sup − G_w = 1.00 · 5.96e−3 · 1.2 · 6.0 − 0.001 = 41.9 g/h      power ≈ 30.7 W
 ```
-Rating 45 g/h (1.1× margin), 33.8 W. Use a **steam** (boiling) humidifier, not an ultrasonic one: ultrasonic mist carries the dissolved minerals into a clean room as particles.
+Use a steam (boiling) humidifier in that case, not an ultrasonic one: ultrasonic mist carries the dissolved minerals into a clean room as particles.
 
 **RV-101 reversing valve:** a miniature 4-way valve with a 24 V DC coil (about 5 W), switched by a logic MOSFET with a flyback diode. Switch it only with the compressor stopped and the pressures equalised (firmware: 30 s).
 
@@ -458,27 +473,26 @@ R32 is class A2L, mildly flammable, with a GWP of 675. At 40 g it is 27.0 kg CO�
 | Load | Supply | Max power (W) | Note |
 |---|---|---|---|
 | FAN-101 fresh-air compressor | 24 V | 14.5 | max speed |
-| FAN-102 supply fan | 24 V | 8.3 | max speed |
+| FAN-102 supply fan | 24 V | 12.0 | at the final filter pressure (P = Q·Δp / η, η 0.2) |
 | FAN-103 / FAN-103B exhaust fan (one runs: DV-101's end switch picks it) | 24 V | 6.3 | max speed |
 | DV-101 spring-return actuator | 24 V | 4.0 | running ≈ 4 W, holding ≈ 2 W |
 | CMP-101 compressor + driver | 24 V | 35.0 | ≈ 90 W cooling ÷ COP 3 + driver 5 W; start current limited by the driver |
 | HTR-101 PTC reheat | 24 V | 30.0 | self-limiting PTC |
-| HUM-101 steam humidifier | 24 V | 33.8 | 45 g/h × 0.75 Wh/g |
 | EEV-101 stepper (DRV8825, current-limited) | 24 V | 2.0 | holding current reduced after a move |
 | RV-101 4-way valve coil | 24 V | 5.0 | energised in one season only |
 | D6F flow sensors ×2 | 24 V | 0.6 |  |
-| 5 V rail: HMI 7" (≈2 W), ACS712 ×3, SPS30 ×3 (≈0.4 W each) | 24 V | 5.0 | via the 24 → 5 V 3 A buck, 90 % efficient |
-| 3.3 V: ESP32-S3, TCA9548A, SHT31 ×3, SDP810 ×2, DS18B20 ×5 | 24 V | 1.5 | from the 5 V rail |
-| **Connected total** |  | **145.9** |  |
+| 5 V rail: HMI 7" (≈2 W), ACS712 ×3, SPS30 ×4 (≈0.4 W each) | 24 V | 5.4 | via the 24 → 5 V 3 A buck, 90 % efficient |
+| 3.3 V: ESP32-S3, TCA9548A ×2, SHT31 ×3, SDP810 ×6, DLHR-L10D, DS18B20 ×5 | 24 V | 1.6 | from the 5 V rail |
+| **Connected total** |  | **116.4** |  |
 
-**Power supply.** Connected load 145.9 W. The PTC and humidifier run in winter and the PTC is light in summer, but size for all of it plus 25 %: **24 V DC, ≥ 190 W (7.9 A)**, e.g. a 150 W enclosed DIN or chassis supply. The 5 V rail comes from a 24 → 5 V 3 A buck (HMI, ACS712s and the three SPS30s). The ESP32-S3 makes its own 3.3 V.
+**Power supply.** Connected load 116.4 W. The compressor and the PTC do not both run at full output, but size for all of it plus 25 %: **24 V DC, ≥ 150 W (6.3 A)**, e.g. a 150 W enclosed DIN or chassis supply. The 5 V rail comes from a 24 → 5 V 3 A buck (HMI, ACS712s and the four SPS30s). The ESP32-S3 makes its own 3.3 V.
 
 | Current channel | Loads | Max current (A) | ACS712-05B range ±5 A | Fuse |
 |---|---|---|---|---|
 | CT-101 | compressor driver | 1.04 (start ≈ 3 A, limited by the driver) | OK | 3 A slow-blow |
-| CT-102 | all fans + DV-101 | 1.38 | OK | 2 A |
-| CT-103 | PTC + humidifier | 2.66 | OK | 3.15 A |
-| Main | everything | 6.1 | — | 8 A at the PSU output |
+| CT-102 | all fans + DV-101 | 1.54 | OK | 2 A |
+| CT-103 | PTC reheat | 1.25 | OK | 2 A |
+| Main | everything | 4.9 | — | 8 A at the PSU output |
 
 **ACS712 scaling:** sensitivity 185 mV/A at V_cc = 5 V, zero at V_cc/2. A 10 k / 20 k divider brings it to the ESP32 ADC range (×0.667):
 ```
@@ -492,25 +506,28 @@ resolution ≈ 0.8 mV / (0.185 · 0.667 V/A) ≈ 6.5 mA per count (oversample 64
 |---|---|---|
 | 0.1 | 0.20 | signals, sensors |
 | 0.6 | 0.20 | one fan |
-| 1.3 | 0.43 | PTC heater |
-| 2.2 | 0.89 | PTC + humidifier (CT-103) |
+| 1.3 | 0.43 | PTC heater (CT-103) |
 | 3 | 1.37 | compressor (CT-101) |
 | 6.5 | 3.97 | main 24 V bus |
 
 The flat FR4 harness strips carry signals on 0.25 mm tracks, plus 24 V and 0 V on 1.0 mm tracks for loads up to 1.3 A. The PTC and the compressor get 2.5 mm tracks or a wire pair.
 
-**Wire:** PSU to board 1.0 mm² (18 AWG). Compressor, PTC and humidifier 0.5 mm². Fans and sensors 0.14–0.25 mm² (or the FR4 strips).
+**Wire:** PSU to board 1.0 mm² (18 AWG). Compressor and PTC 0.5 mm². Fans and sensors 0.14–0.25 mm² (or the FR4 strips).
 
 ## 16. Sensor scaling and ranges
 
 | Tag | Sensor | Scaling | Range vs design |
 |---|---|---|---|
-| TT/MT-101, -105, -106 | SHT31 (I²C 0x44) | T = −45 + 175·S_T/65535 °C;  RH = 100·S_RH/65535 % | −40 … 125 °C, 0 … 100 %; ±0.2 K, ±2 % RH |
+| TT/MT-101, -105, -106 | SHT31 (I²C 0x44); TT/MT-105 at the supply-air station on the riser, before the clean room | T = −45 + 175·S_T/65535 °C;  RH = 100·S_RH/65535 % | −40 … 125 °C, 0 … 100 %; ±0.2 K, ±2 % RH |
 | TT-103, 104, 107, 108, 109 | DS18B20 (1-Wire) | T = raw / 16 °C (12-bit, 750 ms) | −55 … 125 °C, ±0.5 K |
 | FT-101 | Omron D6F-W04A1 in the Ø23 mm header | v = table(V_out); Q = k_p · v · A · 3600 | 0 … 4 m/s; design 4.01 m/s |
 | FT-102 | Omron D6F-W04A1 in the Ø28 mm riser | same; k_p ≈ 0.82 (centre-line → mean, turbulent) | design 2.71 m/s |
 | PDT-101 | Sensirion SDP810-125Pa (I²C 0x25) | ΔP = raw / scale (scale read from the sensor, 240 /Pa) | ±125 Pa; set point 15 Pa |
-| PDT-102 | Sensirion SDP810-500Pa (I²C 0x25) | ΔP = raw / scale (60 /Pa) | ±500 Pa; clean 145 Pa, alarm 450 |
+| PDT-102 (H13 HEPA) | Sensirion SDP810-500Pa (I²C 0x25, mux 1 ch3) | ΔP = raw / scale (60 /Pa) | ±500 Pa; clean 145 Pa, alarm 450 |
+| PDT-103 / -104 / -105 (pre, panel, bag filter) | Sensirion SDP810-500Pa ×3 (I²C 0x25, mux 2 ch0–2) | as PDT-102 | ±500 Pa; clean 40 / 40 / 80 Pa, alarms 150 / 150 / 250 |
+| PDT-106 (FAN-102 pressure rise) | All Sensors DLHR-L10D (I²C 0x29, mux 2 ch3) | ΔP = 1.25 · (D − 0.5·2²⁴) / 2²⁴ · 20 inH₂O · 249.09 Pa/inH₂O (check against the datasheet) | ±2 490 Pa; clean 485 Pa, A18 below 149 Pa at 6 m³/h |
+| PDT-107 (supply duct before the clean room) | Sensirion SDP810-500Pa (I²C 0x25, mux 2 ch4) | as PDT-102, low port open to the plant room | ±500 Pa; clean 145 Pa |
+| PT-103 (supply air after the AHU HEPA) | Sensirion SPS30 on an isokinetic probe (I²C 0x69, mux 2 ch5) | as PT-101 | ≈ 327 /m³; A19 above 3 520 /m³; indicative only |
 | PT-101 (room), PT-101A (fill point) | Sensirion SPS30 ×2 (I²C 0x69) | N(≥0.5 µm) = (NC10 − NC0.5) · 10⁶ /m³;  N(≥5 µm) ≈ 0.57 · (NC10 − NC4.0) · 10⁶ | 0 … 3 000 /cm³; indicative only (see §18) |
 | PT-102 (exhaust) | Sensirion SPS30 (I²C 0x69, mux ch7) | as PT-101 | trip 1 000 /m³; indicative only (§13) |
 | CT-101 … 103 | ACS712-05B + 10 k/20 k divider | see §15 | ±5 A |
@@ -530,7 +547,8 @@ The AHU and air-pump unit are Model C's units at 1.1 cm per model unit, as requi
 | Supply / transfer / exhaust fans | Ø6–8 mm (symbolic) | 24 V blowers from 40 × 40 mm (usually 50–75 mm) | **mount outside the casings**, in line with the supply boot, extract and exhaust ducts |
 | R32 compressor + driver | inside the AHU base (symbolic) | Ø80–100 × 130–160 mm | **mount on the plant-room floor** beside the AHU; the refrigerant lines run to the coils |
 | Liquid receiver, accumulator | Ø7 × 15 mm, Ø7.5 × 17 mm | ≥ 15 cm³ and ≥ 20 cm³ (§14) | **mount on the plant-room floor**, next to the compressor |
-| Steam humidifier boiler | lance only | small boiler ≈ 40 × 40 × 60 mm | mount outside; steam hose to the lance in the AHU |
+| ΔP transmitters PDT-102 … 106 + mux 2 | on a hub board on the AHU roof | SDP810 ≈ 22 × 14 × 13 mm ×4, DLHR-L10D ≈ 15 × 13 mm, TCA9548A breakout | fit on a ≈ 200 × 18 mm board on the roof; Ø3 mm silicone impulse tubes to the taps |
+| Supply-air station (TT/MT-105, PDT-107, PT-103) | on the supply riser, before the clean room | SHT31 probe, SDP810, SPS30 41 × 41 × 12 mm + isokinetic probe | fit beside the riser |
 | EEV, filter-drier, sight glass | on the AHU base | EEV body ≈ Ø25 × 60 mm | plant-room floor, in the liquid line |
 | Sensors (SHT31, DS18B20 probes, SDP810, D6F) | as drawn | fit (DS18B20 in Ø3–4 mm probes) | fit |
 | PT-101 particle counter | 32 × 42 × 16 mm | two SPS30 (41 × 41 × 12 mm each) | enclosure ≈ 45 × 90 mm on the back wall |
@@ -541,7 +559,7 @@ The plant room is about 490 × 490 × 490 mm and the AHU fills only part of it, 
 
 ## 18. Assumptions to verify on the real rig
 
-- Component pressure drops in §12 are typical values. Measure the real ones with PDT-102 and a handheld manometer, then rerun the fan check.
+- Component pressure drops in §12 are typical values. Read the real ones on PDT-102 … 107 with clean filters at the design flow, then rerun the fan check.
 - Cu core effectiveness ε (60 % by default). Measure T₁ with TT-109 and correct ε on the HMI. Check the plate roughness (Ra ≤ 0.8 µm) with a profilometer.
 - Room leakage k_leak: measure Q_leak at 15 Pa (fresh minus exhaust flow at steady state) and update `HW.leakK`.
 - Thermal mass C_room and envelope UA: run a step test (heater on, log TT-106) and fit the time constant τ = C/(UA + C_sup).

@@ -4,9 +4,10 @@
    air is 100 % fresh air, once through. There is no mixing box and no recirculation, and no exhaust
    air ever enters the AHU:
 
-     fresh-air compressor → header → air-pump unit Cu plate core (fresh lane) → AHU: filters
-     → pre-heat coil → cooling coil → reheat coil → steam humidifier → supply fan → HEPA
-     → bag-in/bag-out HEPA terminals (3 ceiling + LAF hood) → clean room
+     fresh-air compressor → header → air-pump unit Cu plate core (fresh lane) → AHU: pre-filter
+     → panel filter → bag filter → pre-heat coil → cooling coil → reheat coil → supply fan → H13 HEPA
+     → supply riser (supply-air station: TT/MT-105, PDT-107, PT-103) → bag-in/bag-out HEPA terminals
+     (3 ceiling + LAF hood) → clean room
      clean room → BIBO HEPA exhaust terminals → PT-102 → DV-101 diverter ─┬─ Cu plate core (exhaust lane) → exhaust-air coil → FAN-103 → outdoors
                                                                           └─ outer BIBO HEPA → FAN-103B → outdoors
 
@@ -18,6 +19,11 @@
    One R32 air pump: in winter the pre-heat coil is its condenser and the exhaust-air
    coil its evaporator; in summer the reversing valve swaps them, the cooling coil is
    the evaporator and the reheat coil a desuperheater.
+
+   The AHU has no humidifier: summer dehumidification is done by the cooling coil (L6 lowers its set
+   point); in winter the room RH is not controlled and floats with the outdoor moisture.
+   Every AHU filter and the supply fan has a ΔP transmitter (PDT-102 … 106). FAN-102 runs on its fan curve
+   against the supply system curve, so its speed, pressure rise and power follow the filter loading.
 
    Seven PI loops run on the simulated sensors, exactly as the rig controller would.
    "Baseline" runs the same rig with the core bypassed (fresh air through the direct branch) and electric / plain-chiller
@@ -50,13 +56,49 @@
     sfQ: 18, faQ: 12, efQ: 12,          // m³/h at 100 % speed
     sfP: 8, faP: 14, efP: 6,            // W at 100 % speed (one exhaust fan runs: FAN-103, or FAN-103B on the HEPA bypass)
     phQ: 45, ccQ: 90, rhQ: 30,          // coil capacities, W thermal (100 % fresh air: sized for the summer latent load)
-    humG: 45,                           // steam humidifier, g/h (100 % fresh air in winter needs ≈ 41 g/h)
-    humWh: 0.75,                        // Wh per g of steam
+    sfP0: 1763,                         // FAN-102 shut-off pressure at 100 % speed, Pa (build-pack 07 §12 selection)
+    sfEta: 0.20, sfIdle: 0.3,           // FAN-102 total efficiency (small blower 15–25 %) and drive idle, W
     ctrlW: 3.5,                         // ESP32 board + 7" HMI + sensors
     leakK: 0.13,                        // m³/h per √Pa of room leakage (≈0.5 m³/h at 15 Pa)
     croom: 3000,                        // J/K: room air + inner acrylic skin
     mroom: 0.35                         // kg: effective moisture buffer of the room
   };
+
+  /* supply path pressure budget at the design flow (6 m³/h), Pa: [clean, final] for filters, one value for the
+     rest (build-pack 07 §12). n: ΔP ∝ (Q/6)^n — filter media 1.6, coils 1.8, ducts, eliminator, attenuator and
+     screens 2. The pre-filter sits at the AHU inlet on FAN-101's side; FAN-102 draws from the inlet plenum at 0 Pa. */
+  var DP = {
+    pre:   { tag: "PDT-103", name: "Outdoor-air pre-filter (ISO Coarse 60 %)", clean: 40,  fin: 150, n: 1.6 },
+    panel: { tag: "PDT-104", name: "Panel filter (ISO ePM10 50 %)",            clean: 40,  fin: 150, n: 1.6 },
+    bag:   { tag: "PDT-105", name: "Bag filter (ISO ePM1 55 %)",               clean: 80,  fin: 250, n: 1.6 },
+    hepa:  { tag: "PDT-102", name: "H13 HEPA final filter",                    clean: 145, fin: 450, n: 1.6 },
+    term:  { tag: "",        name: "H14 BIBO supply terminal",                 clean: 120, fin: 450, n: 1.6 },
+    coilPh: 21, coilCcDry: 21, coilCcWet: 27.3, reheat: 10, elim: 8, atten: 8, boot: 2.7, riser: 12.7, screen: 3,
+    stationShare: 0.6,               // share of the riser + branch loss downstream of the supply-air station (PDT-107)
+    qd: 6
+  };
+  function fdp(f, load, Q) { return (f.clean + load * (f.fin - f.clean)) * Math.pow(Math.max(Q, 0) / DP.qd, f.n); }
+  /* every pressure on the supply path at flow Q (m³/h), filter loading 0..1, wet cooling coil, room pressure dpr */
+  function supplyPath(Q, load, wet, dpr) {
+    var r = Math.max(Q, 0) / DP.qd, q2 = r * r, q18 = Math.pow(r, 1.8);
+    var o = { pre: fdp(DP.pre, load, Q), panel: fdp(DP.panel, load, Q), bag: fdp(DP.bag, load, Q), hepa: fdp(DP.hepa, load, Q),
+              term: fdp(DP.term, load, Q) };
+    o.coils = (DP.coilPh + (wet ? DP.coilCcWet : DP.coilCcDry)) * q18 + DP.reheat * q2;
+    o.other = (DP.elim + DP.atten + DP.boot) * q2;
+    o.station = DP.stationShare * DP.riser * q2 + o.term + DP.screen * q2 + dpr;       // PDT-107: station → room
+    o.fan = o.panel + o.bag + o.coils + o.other + o.hepa + (1 - DP.stationShare) * DP.riser * q2 + o.station;   // PDT-106
+    return o;
+  }
+  /* FAN-102 on its curve, Δp = p0·(u² − (Q/Qfree)²), against the supply system curve: the flow it delivers */
+  function supplyFlow(u, load, wet, dpr) {
+    if (u <= 0.001) return 0;
+    var lo = 0, hi = HW.sfQ * u;
+    for (var j = 0; j < 40; j++) {
+      var mid = (lo + hi) / 2, fanDp = HW.sfP0 * (u * u - Math.pow(mid / HW.sfQ, 2));
+      if (fanDp > supplyPath(mid, load, wet, dpr).fan) lo = mid; else hi = mid;
+    }
+    return lo;
+  }
 
   function defaults() {
     return {
@@ -64,7 +106,7 @@
       e1: 60,         // Cu plate core effectiveness, %
       pxTrip: 1000,   // PT-102 exhaust particles ≥0.5 µm that divert the exhaust to the outer HEPA, /m³
       pxReset: 300,   // … and the level it must stay below for 60 s before it goes back to the air pump
-      rh: 45,         // clean-room RH set point, %
+      rh: 45,         // clean-room RH limit, %: L6 dehumidifies above it in summer (no humidifier: winter RH floats)
       dp: 15,         // clean-room pressure set point, Pa
       gain: 3,        // clean-room internal heat gain, W
       moist: 1,       // clean-room moisture gain, g/h
@@ -75,6 +117,7 @@
       hours: 8760,    // operating hours per year
       gen: 12000,     // particles ≥0.5 µm shed in the clean room per minute (operator + filling line), rig scale
       coa: 2.0e7,     // outdoor particles ≥0.5 µm per m³
+      fload: 0,       // filter loading, %: AHU filters and BIBO terminal HEPAs, 0 = clean … 100 = at their final ΔP
       volt: 24,       // DC bus voltage
       winter: { oat: -2, orh: 80, coil: 21, sup: 22, room: 22 },
       summer: { oat: 35, orh: 40, coil: 12, sup: 16, room: 21 },
@@ -105,12 +148,13 @@
       recovery: true,            // false = baseline test (core bypassed, electric / plain chiller)
       on: true, t: 0,
       // actuators (0..1) as driven by the loops, after slew limits; dv: 0 = exhaust to the air pump, 1 = to the outer HEPA
-      act: { fa: 0, sf: 0, ef: 0, dv: 1, cmp: 0, rh: 0, hum: 0 },
+      act: { fa: 0, sf: 0, ef: 0, dv: 1, cmp: 0, rh: 0 },
       // plant states
-      x: { Qsup: 0, Qfa: 0, Qex: 0, Qph: 0, Qcc: 0, Qrh: 0, mh: 0, Troom: amb, wroom: w0, R1: amb, Cp: c0 },
+      x: { Qsup: 0, Qfa: 0, Qex: 0, Qph: 0, Qcc: 0, Qrh: 0, dp: 0, Troom: amb, wroom: w0, R1: amb, Cp: c0 },
       extGen: 0,                 // extra particles/min from outside the model (e.g. the pass box inner door is open)
       release: 0,                // s left of a test powder release at the filler (1e7 particles/min)
       hepaLeak: false,           // test: an exhaust-terminal HEPA leaks (2 % penetration)
+      ahuLeak: false,            // test: the AHU's H13 HEPA leaks (0.5 % penetration) → PT-103 high, A19
       exContam: false,           // scenario: the exhaust itself is contaminated (hazardous product in the exhaust)
       _tripT: 0, _holdT: 0,
       // air states (true values)
@@ -119,21 +163,22 @@
       s: { TT101: amb, MT101: 50, FT101: 0, TT109: amb, TT103: amb, TT104: amb, TT105: amb, MT105: 50,
            FT102: 0, PDT101: 0, PDT102: 0, TT106: amb, MT106: 50, TT107: amb, TT108: amb,
            CT101: 0, CT102: 0, CT103: 0, VT101: P.volt, PT101: c0, PT101A: 0.01 * c0 + 250, PT101R5: 0.02 * c0, PT101A5: 6e-5 * c0,
-           PT102: 5e-5 * c0 },
+           PT102: 5e-5 * c0, PDT103: 0, PDT104: 0, PDT105: 0, PDT106: 0, PDT107: 0, PT103: 320 },
       loops: {
         L1: PI("Supply airflow → supply fan", 0.8, 1.5, 0, 1),
         L2: PI("Fresh-air header balance → fresh-air compressor", 1.0, 1.5, 0, 1),
         L3: PI("Exhaust particles → DV-101 diverter (2-position)", 1, 1, 0, 1),
         L4: PI("Coil leaving temp → air-pump compressor", 1.4, 18, 0, 1),
         L5: PI("Final supply temp → reheat coil", 1.6, 14, 0, 1),
-        L6: PI("Clean-room RH → humidifier / dehumidify", 2.0, 120, 0, 1),
+        L6: PI("Clean-room RH limit → cooling-coil reset (summer dehumidification)", 2.0, 120, 0, 1),
         L7: PI("Clean-room pressure → exhaust fans", 0.35, 1.5, 0, 1),
         L8: PI("Clean-room temperature → supply set point (cascade)", 1.5, 300, 0, 1)
       },
       pw: {}, kpi: {},
       E: { act: 0, base: 0, co2: 0, co2base: 0, t: 0, ab: { hr: { wh: 0, t: 0 }, base: { wh: 0, t: 0 } } },
       alarms: [], alarmLog: [], _alarmT: {},
-      trend: [], _trendT: 0
+      trend: [], _trendT: 0,
+      fh: 0                      // learnt supply-fan heat, K (TT-105 − coil leaving with the reheat off)
     };
     m.loops.L3.out = 1;          // starts on the HEPA bypass until the exhaust is proven clean
     m.supSP = m.P[m.season].sup; trackSup(m);
@@ -160,17 +205,21 @@
       runPI(L.L1, (P.flow - s.FT102) / 20, dt);
       // L2: the fresh-air compressor keeps the header balanced: FT-101 follows FT-102 (100 % fresh air)
       runPI(L.L2, (s.FT102 - s.FT101) / 20, dt);
-      // L6 humidity: winter → steam humidifier, summer → lower the cooling-coil set point
-      var e6 = (P.rh - s.MT106) / 100;
-      runPI(L.L6, winter ? e6 : -e6, dt);
+      // L6 RH limit: summer → lower the cooling-coil set point to dehumidify. There is no humidifier, so in winter
+      // L6 rests at 0 and the room RH floats with the outdoor moisture.
+      if (winter) { L.L6.e = (s.MT106 - P.rh) / 100; if (!L.L6.man) { L.L6.i = 0; L.L6.out = 0; } }
+      else runPI(L.L6, (s.MT106 - P.rh) / 100, dt);
       var reset = winter ? 0 : 6 * L.L6.out;
       // L8 cascade: the room temperature set point resets the supply set point (fixed supply set point in "supply" mode)
       if (m._l8Season !== m.season) trackSup(m);
       var rg = supRange(winter);
       if (P.tctl === "room") { runPI(L.L8, (S.room - s.TT106) / 10, dt); m.supSP = rg[0] + L.L8.out * (rg[1] - rg[0]); }
       else { m.supSP = S.sup; trackSup(m); }
-      m.coilSP = Math.min(S.coil - reset, m.supSP - (winter ? 0 : 0.5));   // never condition the air past the supply set point
+      // the supply fan warms the air after the coils (≈2 K with clean filters, up to ≈6 K when they are loaded), so the
+      // coil aims that much lower. The controller learns it from what it measures: TT-105 − coil leaving, with the reheat off.
       var pv4 = winter ? s.TT103 : s.TT104;
+      if (proving && A.rh < 0.02) m.fh = lag(m.fh, clamp(s.TT105 - pv4, 0, 8), dt, 60);
+      m.coilSP = Math.min(S.coil - reset, m.supSP - m.fh - (winter ? 0 : 0.5));   // never condition the air past the supply set point
       runPI(L.L4, (winter ? 1 : -1) * (m.coilSP - pv4) / 50, dt);
       runPI(L.L5, (m.supSP - s.TT105) / 50, dt);
       runPI(L.L7, (s.PDT101 - P.dp) / 100, dt);
@@ -191,11 +240,10 @@
                                                                   // whenever DV-101 sends the exhaust to the HEPA (both seasons)
     var tgt = on ? {
       sf: L.L1.out, fa: L.L2.out, dv: L3.out, ef: L.L7.out,
-      cmp: proving && hpOk ? L.L4.out : 0, rh: proving ? L.L5.out : 0,
-      hum: proving && winter ? L.L6.out : 0
-    } : { sf: 0, fa: 0, dv: 1, ef: 0, cmp: 0, rh: 0, hum: 0 };    // power off: DV-101 springs to the HEPA bypass
+      cmp: proving && hpOk ? L.L4.out : 0, rh: proving ? L.L5.out : 0
+    } : { sf: 0, fa: 0, dv: 1, ef: 0, cmp: 0, rh: 0 };    // power off: DV-101 springs to the HEPA bypass
     // actuator slew limits (DV-101 strokes in 10 s, compressor ramps 10 %/s)
-    var slew = { sf: 0.5, fa: 0.5, ef: 0.5, dv: 0.1, cmp: 0.1, rh: 0.5, hum: 0.5 };
+    var slew = { sf: 0.5, fa: 0.5, ef: 0.5, dv: 0.1, cmp: 0.1, rh: 0.5 };
     Object.keys(A).forEach(function (k) {
       var d = tgt[k] - A[k], lim = slew[k] * dt;
       A[k] += d > lim ? lim : (d < -lim ? -lim : d);
@@ -204,13 +252,15 @@
     var recx = rec && !div;                                       // the Cu core and the exhaust coil see exhaust air
 
     /* ---- air flows (100 % fresh air: the supply is all fresh air, nothing is recirculated) ---- */
-    x.Qsup = lag(x.Qsup, HW.sfQ * A.sf, dt, 1.2);
+    // FAN-102 delivers the flow where its curve meets the supply system curve (filters, coils, ducts, terminals, room)
+    var load = clamp(P.fload / 100, 0, 1.5), wetCoil = !winter && x.Qcc > 0.5;
+    x.Qsup = lag(x.Qsup, supplyFlow(A.sf, load, wetCoil, x.dp), dt, 1.2);
     x.Qfa  = lag(x.Qfa,  HW.faQ * A.fa, dt, 1.2);
     x.Qex  = lag(x.Qex,  HW.efQ * A.ef * (div ? 0.85 : 1), dt, 1.2);   // the outer HEPA adds resistance
     var Qsup = x.Qsup, Qfa = Qsup, Qexr = x.Qex, f = 1;
     // room pressure: supply in, exhaust + leakage out (quasi-static)
     var imb = Qsup - Qexr, dp = Math.sign(imb) * Math.pow(imb / HW.leakK, 2);
-    dp = clamp(dp, -150, 150);
+    dp = clamp(dp, -150, 150); x.dp = dp;
     var Qleak = Math.sign(dp) * HW.leakK * Math.sqrt(Math.abs(dp));
 
     /* ---- air states ---- */
@@ -279,12 +329,11 @@
     x.Qrh = lag(x.Qrh, A.rh * rhCap, dt, 5);
     var Qptc = Math.max(0, x.Qrh - Qdsh);
     var Trh = Tcc + Math.min(x.Qrh / Cs, 40);
-    // steam humidifier (isothermal)
-    x.mh = lag(x.mh, A.hum * HW.humG, dt, 6);
-    var whum = wcc + (Qsup > 0.05 ? x.mh / 1000 / (Qsup * RHO) : 0);
-    // supply fan heat, then HEPA
-    var Psf = A.sf > 0.001 ? 0.3 + HW.sfP * Math.pow(A.sf, 3) : 0;
-    var Tsup = Trh + Math.min(Psf / Cs, 10), wsup = whum;
+    // supply fan: its pressure rise is the supply path's resistance at this flow; power by ISO 5801 (η = P_air / P_e),
+    // and all of it ends up as heat in the supply air. No humidifier: the supply leaves with the coil's moisture.
+    var spp = supplyPath(Qsup, load, wetCoil, dp);
+    var Psf = A.sf > 0.001 ? HW.sfIdle + Qsup / 3600 * spp.fan / HW.sfEta : 0;
+    var Tsup = Trh + Math.min(Psf / Cs, 10), wsup = wcc;
 
     // exhaust-air coil in the recovery unit
     var Texh = R2;
@@ -310,8 +359,8 @@
     // fresh air only: outdoor count through the pre-filter, the panel + bag filters, the AHU's H13 HEPA
     // (≈99.995 % at 0.5 µm) and then the H14 bag-in/bag-out terminal HEPA (≈99.995 %). Ingress happens
     // only when the room is not over-pressured.
-    var Coa = P.coa * 0.9;
-    var Csup = Coa * (1 - 0.64) * (1 - 0.99995) * (1 - 0.99995);
+    var Cahu = P.coa * 0.9 * (1 - 0.64) * (m.ahuLeak ? 0.005 : (1 - 0.99995));   // after the AHU's H13: PT-103
+    var Csup = Cahu * (1 - 0.99995);                                            // after the H14 BIBO terminal
     var Qing = Math.max(0, -Qleak) + 0.08 * Math.exp(-Math.max(dp, 0) / 3);     // m³/h of lab air leaking in
     if (m.release > 0) m.release = Math.max(0, m.release - dt);
     var Clab = 1.0e7, G = (P.gen + m.extGen + (m.release > 0 ? 1e7 : 0)) * 60;  // particles per hour
@@ -333,8 +382,7 @@
     var Pfans = Pfa + Psf + Pef;
     var elecPre = !rec && winter;                  // baseline winter: the pre-heat coil is an electric element
     var Pcmp = elecPre ? 0 : (W > 0.005 ? W + (rec ? 0.8 : 0) : 0);
-    var Phum = x.mh * HW.humWh;
-    var Pheat = Qptc + Phum + (elecPre ? W : 0);   // CT-103 channel
+    var Pheat = Qptc + (elecPre ? W : 0);          // CT-103 channel: PTC reheat (+ the baseline's electric pre-heat)
     var Pctl = on ? HW.ctrlW : 0.6;
     var Pact = Pfans + Pcmp + Pheat + Pctl;
 
@@ -342,7 +390,7 @@
     var Tmb = Toa, wmb = woa, Pb_hc = 0;
     if (winter) Pb_hc = Cs * Math.max(0, Tph - Tmb);
     else Pb_hc = (Cs * Math.max(0, Tmb - Tcc) + msup * HFG * Math.max(0, wmb - wcc)) / P.cop;
-    var Pbase = Pb_hc + x.Qrh + Phum + Pfans + Pctl;               // same fans: the rig hardware is the same
+    var Pbase = Pb_hc + x.Qrh + Pfans + Pctl;                      // same fans: the rig hardware is the same
 
     /* ---- sensors ---- */
     var n = function (v) { return noise() * v; };
@@ -356,7 +404,13 @@
     s.MT105 = lag(s.MT105, rhFromW(Tsup, wsup), dt, 8);
     s.FT102 = lag(s.FT102, Qsup, dt, 0.5);
     s.PDT101 = lag(s.PDT101, dp, dt, 1.0);
-    s.PDT102 = lag(s.PDT102, 140 * Math.pow(Qsup / 6, 1.6) + 5, dt, 1.0);
+    // filter and fan ΔP transmitters (PDT-103 sees FAN-101's flow: the pre-filter is at the AHU inlet)
+    s.PDT102 = lag(s.PDT102, spp.hepa, dt, 1.0) + n(0.1);
+    s.PDT103 = lag(s.PDT103, fdp(DP.pre, load, x.Qfa), dt, 1.0) + n(0.1);
+    s.PDT104 = lag(s.PDT104, spp.panel, dt, 1.0) + n(0.1);
+    s.PDT105 = lag(s.PDT105, spp.bag, dt, 1.0) + n(0.1);
+    s.PDT106 = lag(s.PDT106, A.sf > 0.001 ? spp.fan : 0, dt, 1.0) + n(0.5);
+    s.PDT107 = lag(s.PDT107, spp.station, dt, 1.0) + n(0.1);              // supply duct before the clean room
     s.TT106 = lag(s.TT106, Troom, dt, 5) + n(0.01);
     s.MT106 = lag(s.MT106, rhFromW(Troom, x.wroom), dt, 8);
     s.TT107 = lag(s.TT107, Troom, dt, 3);
@@ -373,6 +427,7 @@
     // big particles settle out and are swept away by the first air more readily than 0.5 µm ones
     s.PT101A5 = Math.max(0, lag(s.PT101A5, pn((1 - capture) * x.Cp * r5 * 0.3), dt, 15));
     s.PT102 = Math.max(0, lag(s.PT102, pn(Cexh), dt, 4));
+    s.PT103 = Math.max(0, lag(s.PT103, pn(Cahu), dt, 15));                // supply air after the AHU's HEPA
 
     /* ---- bookkeeping ---- */
     Object.assign(a, {
@@ -381,9 +436,10 @@
       wsup: wsup, wroom: x.wroom, f: f, Qsup: Qsup, Qfa: Qfa, Qrec: 0, Qex: x.Qex,
       Qhr: rec ? Qfa : 0, Qdir: rec ? 0 : Qfa, Qcore: div ? 0 : Qexr, Qbyp: div ? Qexr : 0, div: A.dv,
       Qleak: Qleak, dp: dp, Q1: Q1, Qlat: Qlat,
-      dewRoom: dewPoint(x.wroom), Cp: x.Cp, Csup: Csup, CA: CA, Qing: Qing, capture: capture, Cexh: Cexh, Cdis: Cdis
+      dewRoom: dewPoint(x.wroom), Cp: x.Cp, Csup: Csup, Cahu: Cahu, CA: CA, Qing: Qing, capture: capture, Cexh: Cexh, Cdis: Cdis,
+      load: load, path: spp
     });
-    m.pw = { fa: Pfa, sf: Psf, ef: Pef, fans: Pfans, cmp: Pcmp, ptc: Qptc, hum: Phum, heat: Pheat,
+    m.pw = { fa: Pfa, sf: Psf, ef: Pef, fans: Pfans, cmp: Pcmp, ptc: Qptc, heat: Pheat, sfDp: spp.fan,
              ctl: Pctl, total: Pact, base: Pbase, W: W, cop: cop, Qhp: Qhp, Qdsh: Math.min(Qdsh, x.Qrh),
              Qrec: Math.abs(Q1), Qout: Qout, frost: frost };
     var hrs = dt / 3600;
@@ -408,15 +464,21 @@
       ["A01", "Low supply airflow", on && s.FT102 < 0.8 * P.flow, 20, "serious"],
       ["A02", "Clean-room pressure low", on && s.PDT101 < 5, 25, "serious"],
       ["A03", "Clean-room pressure high", on && s.PDT101 > 40, 15, "warning"],
-      ["A04", "Clean-room RH out of band", on && Math.abs(s.MT106 - P.rh) > 10, 120, "warning"],
+      ["A04", "Clean-room RH above its limit — dehumidification cannot hold it", on && s.MT106 > P.rh + 10, 120, "warning"],
       ["A05", "Evaporator at frost limit — air pump capped", on && m.recovery && m.season === "winter" && m.pw.frost, 30, "warning"],
       ["A06", "Exhaust contaminated (PT-102) — diverted to the outer BIBO HEPA, recovery suspended", s.PT102 > P.pxTrip, 5, "serious"],
       ["A07", "Supply temperature off set point", on && Math.abs(s.TT105 - m.supSP) > 2, 90, "warning"],
       ["A08", "ACH below 20 /h (ISO 8 minimum)", on && s.FT102 / ROOM.V < 20, 30, "warning"],
-      ["A09", "HEPA ΔP high — check filter", on && s.PDT102 > 450, 10, "warning"],
+      ["A09", "HEPA final filter ΔP high (PDT-102 > 450 Pa) — change the H13", on && s.PDT102 > 450, 10, "warning"],
       ["A10", "Room particles above alert limit (70 % of Grade B in operation)", s.PT101 > 0.7 * 352000 && s.PT101 <= 352000, 60, "warning"],
       ["A11", "Room particles above action limit (Grade B in operation, 352 000/m³)", s.PT101 > 352000, 30, "serious"],
-      ["A12", "Fill point above Grade A limit (3 520/m³ ≥0.5 µm)", s.PT101A > 3520, 30, "serious"]
+      ["A12", "Fill point above Grade A limit (3 520/m³ ≥0.5 µm)", s.PT101A > 3520, 30, "serious"],
+      ["A15", "Pre-filter ΔP high (PDT-103 > 150 Pa) — change the pre-filter", on && s.PDT103 > 150, 10, "warning"],
+      ["A16", "Panel filter ΔP high (PDT-104 > 150 Pa) — change the panel filter", on && s.PDT104 > 150, 10, "warning"],
+      ["A17", "Bag filter ΔP high (PDT-105 > 250 Pa) — change the bag filter", on && s.PDT105 > 250, 10, "warning"],
+      ["A18", "Supply fan not proven (PDT-106 low) — fan or impeller fault",
+        on && m.act.sf >= 0.15 && s.PDT106 < 0.3 * 496 * Math.pow(P.flow / 6, 1.6), 20, "serious"],
+      ["A19", "Supply air after the AHU HEPA above 3 520 /m³ (PT-103) — HEPA leak or bypass", s.PT103 > 3520, 30, "serious"]
     ];
     var active = [];
     list.forEach(function (d) {
@@ -443,7 +505,8 @@
       ACH: m.kpi.ach, DP: s.PDT101, DPSP: P.dp, PR: s.PT101, PA: s.PT101A, PX: s.PT102, TRIP: P.pxTrip, RST: P.pxReset,
       QS: s.FT102, QF: s.FT101, QE: m.a.Qex, QSP: P.flow,
       USF: m.act.sf * 100, UFA: m.act.fa * 100, UEF: m.act.ef * 100, UDV: m.act.dv * 100, UCM: m.act.cmp * 100,
-      URH: m.act.rh * 100, UHM: m.act.hum * 100,
+      URH: m.act.rh * 100, D102: s.PDT102, D103: s.PDT103, D104: s.PDT104, D105: s.PDT105, D106: s.PDT106, D107: s.PDT107,
+      PS: s.PT103, FL: P.fload,
       CO: m.kpi.co2h, COB: m.kpi.co2hBase, EA: m.E.act, EB: m.E.base });
     if (m.trend.length > TREND_MAX + 600) m.trend.splice(0, m.trend.length - TREND_MAX);
   }
@@ -453,7 +516,8 @@
   }
 
   var RigModel = { create: create, step: step, defaults: defaults, resetEnergy: resetEnergy,
-    ROOM: ROOM, HW: HW, wFromRH: wFromRH, rhFromW: rhFromW, dewPoint: dewPoint, clamp: clamp };
+    ROOM: ROOM, HW: HW, DP: DP, supplyPath: supplyPath, supplyFlow: supplyFlow,
+    wFromRH: wFromRH, rhFromW: rhFromW, dewPoint: dewPoint, clamp: clamp };
   if (typeof module !== "undefined" && module.exports) module.exports = RigModel;
   else root.RigModel = RigModel;
 })(this);

@@ -283,10 +283,10 @@
     var Tph = T1 + Math.min(x.Qph / Cs, 45);
     // cooling coil (summer): air-pump evaporator with dehumidification (bypass factor 0.15)
     x.Qcc = lag(x.Qcc, winter ? 0 : A.cmp * HW.ccQ, dt, 8);
-    var Tcc = Tph, wcc = wmix, Qlat = 0, msup = Qsup * RHO / 3600, Tsurf = Tph;
+    var Tcc = Tph, wcc = wmix, Qlat = 0, msup = Qsup * RHO / 3600, Tsurf = Tph, BF = 0.15;
     if (!winter && x.Qcc > 0.01) {
       // split the coil duty into sensible + latent: Cs·ΔT + latent(ΔT) = Qcc (monotonic → bisection)
-      var BF = 0.15, lo = 0, hi = Math.min(x.Qcc / Cs, 40);
+      var lo = 0, hi = Math.min(x.Qcc / Cs, 40);
       var coilAt = function (dT) {
         var ts = Tph - dT / (1 - BF), ws = wFromRH(ts, 100);
         var wo = wmix > ws ? BF * wmix + (1 - BF) * ws : wmix;
@@ -386,11 +386,21 @@
     var Pctl = on ? HW.ctrlW : 0.6;
     var Pact = Pfans + Pcmp + Pheat + Pctl;
 
-    // baseline twin: same flows and leaving temperatures, no recovery (100 % fresh air straight from outdoors)
-    var Tmb = Toa, wmb = woa, Pb_hc = 0;
+    // baseline twin: same flows and supply air, no recovery (100 % fresh air straight from outdoors)
+    var Tmb = Toa, wmb = woa, Pb_hc = 0, Pb_rh = x.Qrh;
     if (winter) Pb_hc = Cs * Math.max(0, Tph - Tmb);
-    else Pb_hc = (Cs * Math.max(0, Tmb - Tcc) + msup * HFG * Math.max(0, wmb - wcc)) / P.cop;
-    var Pbase = Pb_hc + x.Qrh + Pfans + Pctl;                      // same fans: the rig hardware is the same
+    else {
+      // The baseline cooling coil sees outdoor air, not air pre-cooled by the Cu core. While it dehumidifies (wet coil,
+      // the RH limit holding it) it keeps the same surface temperature, so the same moisture removal: with the bypass
+      // factor its air then leaves BF·(T_oa − T_in) warmer and needs that much less reheat. It never leaves warmer than
+      // the coil set point without the RH reset. A dry coil leaves at the same temperature as in the recovery run.
+      var Tccb = Tcc;
+      if (Qlat > 1e-3) Tccb = Math.min(Math.max(Tcc, Math.min(S.coil, m.supSP - m.fh - 0.5)), Tcc + BF * (Tmb - Tph));
+      var tsb = Tmb - (Tmb - Tccb) / (1 - BF), wsb = wFromRH(tsb, 100), wccb = wmb > wsb ? BF * wmb + (1 - BF) * wsb : wmb;
+      Pb_hc = (Cs * Math.max(0, Tmb - Tccb) + msup * HFG * Math.max(0, wmb - wccb)) / P.cop;   // plain chiller
+      Pb_rh = Math.max(0, x.Qrh - Cs * (Tccb - Tcc));               // reheat up to the same temperature as the recovery run
+    }
+    var Pbase = Pb_hc + Pb_rh + Pfans + Pctl;                      // same fans: the rig hardware is the same
 
     /* ---- sensors ---- */
     var n = function (v) { return noise() * v; };

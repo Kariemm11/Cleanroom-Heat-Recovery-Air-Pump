@@ -238,11 +238,17 @@ Measured electrical power, from the current sensors and the DC bus voltage:
 ```
 P = V_bus · (I_CT101 + I_CT102 + I_CT103) + P_ctrl          E = ∫ P dt  [Wh]
 ```
-The **baseline twin** is the same rig, the same flows and the same leaving temperatures, with no recovery. It is computed from measured values only, so the firmware can run it too:
+The **baseline twin** is the same rig with the same flows and the same supply air, with no recovery. It is computed from measured values only, so the firmware runs it too:
 ```
 T_mb = TT101         w_mb = w(TT101, MT101)         (100 % fresh air straight from outdoors, no core)
+T_rh = TT105 − ΔT_fan                                (air leaving the reheat; ΔT_fan = the learnt fan heat)
 winter:  P_hc,base = C_sup · max(0, TT103 − T_mb)                                   (electric pre-heat)
-summer:  P_hc,base = [C_sup · max(0, T_mb − TT104) + ṁ·h_fg · max(0, w_mb − w_cc)] / COP_base   (plain chiller, COP 2.8)
+         P_reheat  = C_sup · max(0, T_rh − TT103)
+summer:  T_cc,base = TT104                                            (dry coil, or RH limit not active)
+         T_cc,base = min(max(TT104, T_coil,set without RH reset), TT104 + BF·(T_mb − TT109))   (wet coil)
+         t_s = T_mb − (T_mb − T_cc,base)/(1 − BF)     w_cc,base = BF·w_mb + (1 − BF)·w_sat(t_s)   (BF = 0.15)
+         P_hc,base = [C_sup · max(0, T_mb − T_cc,base) + ṁ·h_fg · max(0, w_mb − w_cc,base)] / COP_base   (plain chiller, COP 2.8)
+         P_reheat  = C_sup · max(0, T_rh − T_cc,base)
 P_base = P_hc,base + P_reheat + P_fans + P_ctrl
 saving = 1 − P / P_base           CO₂ [g] = E [Wh] × EF [kg/kWh]    (EF = 0.5 kg/kWh, editable)
 annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000 / Q_sup  (indicative)
@@ -270,9 +276,9 @@ annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000
 | Filter ΔP pre / panel / bag / H13 (Pa) | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 |
 | Supply duct PDT-107 (Pa) / after the AHU HEPA PT-103 (/m³) | 145 / 327 | 146 / 319 | 146 / 323 | 146 / 323 |
 | Electrical power, rig (W) | 13.6 | 36.8 | 16.7 | 43.3 |
-| Electrical power, baseline twin (W) | 45.9 | 51.6 | 62.1 | 55.6 |
-| Saving | 70 % | 29 % | 73 % | 22 % |
-| CO₂ (g/h) rig / baseline | 6.8 / 22.9 | 18.4 / 25.8 | 8.3 / 31.1 | 21.7 / 27.8 |
+| Electrical power, baseline twin (W) | 45.9 | 48.5 | 62.1 | 52.7 |
+| Saving | 70 % | 24 % | 73 % | 18 % |
+| CO₂ (g/h) rig / baseline | 6.8 / 22.9 | 18.4 / 24.2 | 8.3 / 31.1 | 21.7 / 26.4 |
 | Compressor output u_cmp | 0.17 | 0.83 | 1.00 | 1.00 |
 | Active alarms | none | none | A05 | none |
 
@@ -281,9 +287,9 @@ annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000
 | Season | Recovery on (W) | Baseline test (W) | Measured saving | Twin's baseline (W) |
 |---|---|---|---|---|
 | Winter design | 13.6 | 45.9 | 70 % | 45.9 |
-| Summer design | 36.8 | 48.2 | 24 % | 51.6 |
+| Summer design | 36.8 | 48.2 | 24 % | 48.5 |
 
-The twin matches the baseline test within 3.4 W.
+The twin matches the baseline test within 0.2 W. In summer the baseline coil sees outdoor air, not air pre-cooled by the Cu core: while the RH limit holds the coil (wet coil), the same moisture removal needs the same surface temperature, so with the bypass factor the baseline air leaves the coil BF·(T_mb − TT109) warmer and needs that much less reheat. Taking the recovery run's coil leaving temperature and reheat as the baseline's would overstate the baseline by ≈ 3 W (≈ 6 %) at the summer design point.
 
 **Exhaust held on the HEPA bypass** (DV-101 thrown, e.g. after a release): winter supply 15.1 °C with 41.3 W (compressor locked out, PTC only; alarms A07); summer supply 37.2 °C with 11.3 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
 

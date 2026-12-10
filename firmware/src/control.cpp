@@ -170,14 +170,27 @@ void Controller::energy(const Measured& m, float dt) {
     float Phc = 0, Preheat = 0;
     if (winter && ok(m.TT103)) {
       Phc = Cs * fmaxf(0, m.TT103 - Tmb);                       // electric pre-heat
-      Preheat = Cs * fmaxf(0, m.TT105 - m.TT103 - 0.15f);       // electric reheat (less fan heat)
+      Preheat = Cs * fmaxf(0, m.TT105 - fh - m.TT103);          // electric reheat (TT-105 less the learnt fan heat)
     } else if (!winter && ok(m.TT104)) {
-      float wmb = NAN, wcc = NAN;
-      if (ok(m.MT101)) wmb = wFromRH(m.TT101, m.MT101);
-      if (ok(m.MT105)) wcc = wFromRH(m.TT105, m.MT105);
-      float lat = (ok(wmb) && ok(wcc)) ? (Q * RHO / 3600.0f) * HFG * fmaxf(0, wmb - wcc) : 0;
-      Phc = (Cs * fmaxf(0, Tmb - m.TT104) + lat) / sp.copBase;  // plain chiller
-      Preheat = Cs * fmaxf(0, m.TT105 - m.TT104 - 0.15f);
+      // The baseline coil sees outdoor air, not air pre-cooled by the Cu core (TT-109). While it dehumidifies (wet
+      // coil, the RH limit holding it) it keeps the same surface temperature, so the same moisture removal: with the
+      // bypass factor its air then leaves BF·(TT-101 − TT-109) warmer and needs that much less reheat, but never
+      // warmer than the coil set point without the RH reset. A dry coil leaves at the same temperature (as the model).
+      const float BF = 0.15f, Tin = ok(m.TT109) ? m.TT109 : Tmb;
+      const float wmb = ok(m.MT101) ? wFromRH(m.TT101, m.MT101) : NAN;
+      const float wsup = ok(m.MT105) ? wFromRH(m.TT105, m.MT105) : NAN;
+      const SeasonSP& S = seasonSP();
+      float Tccb = m.TT104;
+      if (ok(wmb) && ok(wsup) && wsup < wmb - 1e-4f)
+        Tccb = fminf(fmaxf(m.TT104, fminf(S.coil, k.supSP - fh - 0.5f)), m.TT104 + BF * (Tmb - Tin));
+      float lat = 0;
+      if (ok(wmb)) {
+        const float tsb = Tmb - (Tmb - Tccb) / (1.0f - BF), wsb = wFromRH(tsb, 100.0f);
+        const float wccb = wmb > wsb ? BF * wmb + (1.0f - BF) * wsb : wmb;
+        lat = (Q * RHO / 3600.0f) * HFG * fmaxf(0, wmb - wccb);
+      }
+      Phc = (Cs * fmaxf(0, Tmb - Tccb) + lat) / sp.copBase;     // plain chiller
+      Preheat = Cs * fmaxf(0, m.TT105 - fh - Tccb);             // reheat to the same temperature (TT-105 less the fan heat)
     }
     Pb = Phc + Preheat + Pfans + Pctl;
   }

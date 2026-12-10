@@ -1,6 +1,6 @@
 // Clean-room heat-recovery air-pump rig: ESP32-S3 controller.
 //   core 1 (Arduino loop): 100 ms control step, actuator writes, EEV stepping, commands, telemetry
-//   core 0 (sensor task):  I²C sensors behind the TCA9548A, 1-Wire probes, SPS30 particle counters
+//   core 0 (sensor task):  I²C sensors behind the two TCA9548A muxes, 1-Wire probes, SPS30 particle counters
 #include <Arduino.h>
 
 #include "actuators.h"

@@ -36,7 +36,7 @@ AHU,Coil reheat -2,16,6.9,20.9,31.6,Copper tube + aluminium fins
 AHU,Coil reheat -3,1,12.1,21.5,31.9,Copper tube + aluminium fins
 AHU,Coil reheat -4,1,13.2,0.9,31.9,Copper tube + aluminium fins
 AHU,Supply fan,4,20.9,24.9,24.9,See model colour
-AHU,Supply fan -2,9,2.8,21.0,21.2,See model colour
+AHU,Supply fan -2,9,2.8,23.6,23.8,See model colour
 AHU,Supply fan -3,1,5.5,23.8,23.8,See model colour
 AHU,Fresh-air inlet,8,2.3,23.1,30.8,See model colour
 AHU,Supply air to the clean room,8,2.3,23.1,30.8,See model colour
@@ -46,16 +46,33 @@ AHU,Fresh-air louvre plus bird mesh,6,2.8,14.9,15.9,See model colour
 AHU,Fresh-air louvre plus bird mesh -2,1,0.5,15.9,16.5,See model colour
 AHU,Droplet eliminator,12,3.1,19.8,31.2,See model colour
 AHU,Droplet eliminator -2,1,4.8,0.8,31.9,See model colour
-AHU,Steam humidifier,4,1.5,19.4,29.7,See model colour
-AHU,Steam humidifier -2,1,5.7,10.1,5.1,See model colour
-AHU,Steam humidifier -3,1,6.2,0.8,31.9,See model colour
 AHU,Supply attenuator,4,14.3,20.5,25.5,See model colour
 AHU,Supply attenuator -2,1,14.7,0.8,31.9,See model colour
-AHU,Sensor Supply T plus RH,2,1.9,11.4,1.9,See model colour
 AHU,Sensor TT-109 off the Cu core,2,1.9,11.4,1.9,"Copper Cu-ETP (C11000) plates 0.3 mm, both faces Ra <= 0.8 um, edges folded + sealed"
 AHU,Sensor TT-103 after pre-heat,2,1.9,11.4,1.9,See model colour
 AHU,Sensor TT-104 off cooling coil,2,1.9,11.4,1.9,Copper tube + aluminium fins
-AHU,Filter dP gauge,4,176.4,3.7,0.9,Filter media in aluminium frame
+AHU,AHU sensor hub I2C mux 2 (TCA9548A 0x71),1,204.0,1.1,17.6,See model colour
+AHU,AHU sensor hub I2C mux 2 (TCA9548A 0x71) -2,1,6.1,1.5,6.1,See model colour
+AHU,PDT-103 transmitter (SDP810),1,19.8,9.9,14.0,See model colour
+AHU,PDT-103 transmitter (SDP810) -2,1,10.9,4.5,0.3,See model colour
+AHU,PDT-103 impulse tubes plus taps,8,14.1,11.3,15.8,See model colour
+AHU,PDT-103 impulse tubes plus taps -2,2,14.3,2.2,2.0,See model colour
+AHU,PDT-104 transmitter (SDP810),1,19.8,9.9,14.0,See model colour
+AHU,PDT-104 transmitter (SDP810) -2,1,10.9,4.5,0.3,See model colour
+AHU,PDT-104 impulse tubes plus taps,8,16.3,12.4,16.9,See model colour
+AHU,PDT-104 impulse tubes plus taps -2,2,12.1,2.2,2.0,See model colour
+AHU,PDT-105 transmitter (SDP810),1,19.8,9.9,14.0,See model colour
+AHU,PDT-105 transmitter (SDP810) -2,1,10.9,4.5,0.3,See model colour
+AHU,PDT-105 impulse tubes plus taps,8,15.9,13.5,18.0,See model colour
+AHU,PDT-105 impulse tubes plus taps -2,2,16.6,2.2,2.0,See model colour
+AHU,PDT-106 transmitter (DLHR-L10D),1,15.0,8.2,12.1,See model colour
+AHU,PDT-106 transmitter (DLHR-L10D) -2,1,8.2,3.7,0.3,See model colour
+AHU,PDT-106 impulse tubes plus taps,8,29.9,14.1,20.0,See model colour
+AHU,PDT-106 impulse tubes plus taps -2,2,23.3,2.2,2.0,See model colour
+AHU,PDT-102 transmitter (SDP810),1,19.8,9.9,14.0,See model colour
+AHU,PDT-102 transmitter (SDP810) -2,1,10.9,4.5,0.3,See model colour
+AHU,PDT-102 impulse tubes plus taps,8,17.4,15.7,20.2,See model colour
+AHU,PDT-102 impulse tubes plus taps -2,2,10.2,2.2,2.0,See model colour
 AHU,AHU control panel,2,18.7,20.9,3.2,See model colour
 AHU,AHU control panel -2,1,1.1,4.4,1.1,See model colour
 AHU,Misc,8,196.3,1.1,2.9,See model colour
@@ -227,6 +244,7 @@ Controls and HMI,Main controller PCB -3,9,151.0,38.0,3.6,FR4 2-layer PCB 1.6 mm 
 Controls and HMI,Main controller PCB -4,4,163.0,19.5,10.0,FR4 2-layer PCB 1.6 mm + components
 Controls and HMI,Main controller PCB -5,6,166.0,112.0,10.0,FR4 2-layer PCB 1.6 mm + components
 Controls and HMI,Main controller PCB -6,1,3.0,2.0,2.0,FR4 2-layer PCB 1.6 mm + components
+Controls and HMI,Main controller PCB -7,1,3.0,2.0,2.0,FR4 2-layer PCB 1.6 mm + components
 Controls and HMI,HMI-101 7-inch touch screen,1,174.0,106.4,22.6,See model colour
 Controls and HMI,HMI-101 7-inch touch screen -2,4,126.0,66.0,12.0,See model colour
 Controls and HMI,HMI-101 display,1,154.0,86.0,10.9,See model colour
@@ -240,6 +258,12 @@ Controls and HMI,MT-106 room TplusRH (SHT31),1,30.0,40.0,12.0,See model colour
 Controls and HMI,PDT-101 room dP (SDP810),1,12.0,30.0,26.0,See model colour
 Controls and HMI,PDT-101 reference tube,1,24.0,3.6,3.6,See model colour
 Controls and HMI,TT-108 exhaust T (DS18B20),1,8.0,8.0,8.0,See model colour
+Controls and HMI,PT-103 supply-air particle counter (SPS30),1,41.0,41.0,12.0,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
+Controls and HMI,PT-103 isokinetic sample probe,1,4.4,4.4,22.0,Stainless steel 316L isokinetic sampling probe
+Controls and HMI,PDT-107 supply-duct static pressure (SDP810),1,14.0,20.0,10.0,"Clear PVC / PETG duct, 2 mm wall"
+Controls and HMI,PDT-107 static tap,1,3.0,3.0,9.0,See model colour
+Controls and HMI,TT-105-MT-105 supply TplusRH (SHT31 probe),1,14.0,14.0,10.0,See model colour
+Controls and HMI,TT-105-MT-105 probe stem,1,3.2,3.2,17.0,See model colour
 Controls and HMI,PT-101 air particle sensor,1,32.0,42.0,16.0,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
 Controls and HMI,PT-101 air particle sensor -2,1,22.0,12.0,1.2,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
 Controls and HMI,PT-101 air particle sensor -3,1,4.0,2.5,1.2,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
@@ -265,14 +289,14 @@ PCB wiring harness,PCB strip TT-104,5,71.4,272.3,284.0,"FR4 flex/rigid strip, 1 
 PCB wiring harness,PCB strip TT-104 copper,15,70.4,271.3,283.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip HTR-101,5,74.5,272.0,284.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip HTR-101 copper,15,73.5,271.0,283.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
-PCB wiring harness,PCB strip HUM-101,5,73.7,271.8,291.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
-PCB wiring harness,PCB strip HUM-101 copper,15,72.7,270.8,290.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip I2C-2,5,52.6,271.8,285.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip I2C-2 copper,15,51.6,270.8,284.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip FAN-102,5,78.0,271.6,284.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip FAN-102 copper,15,77.0,270.6,283.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip PDT-102,5,85.3,271.4,285.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip PDT-102 copper,15,84.3,270.4,284.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
-PCB wiring harness,PCB strip TT-105,5,84.7,271.2,284.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
-PCB wiring harness,PCB strip TT-105 copper,15,83.7,270.2,283.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip TT-105,5,173.9,363.2,349.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip TT-105 copper,15,172.9,362.2,348.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip FT-102,5,150.1,270.9,345.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip FT-102 copper,15,149.1,269.9,344.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip TT-107,5,45.3,270.7,187.8,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
@@ -295,5 +319,11 @@ PCB wiring harness,PCB strip PSU,5,258.1,269.0,144.0,"FR4 flex/rigid strip, 1 mm
 PCB wiring harness,PCB strip PSU copper,15,257.1,268.0,143.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip PT-101,5,425.1,268.7,162.5,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip PT-101 copper,15,424.1,267.7,161.5,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip I2C-2 hub,1,5.5,1.0,19.5,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip I2C-2 hub copper,3,3.9,0.4,18.5,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip PDT-107,5,66.3,278.7,81.4,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip PDT-107 copper,15,65.3,277.7,80.4,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip PT-103,2,9.0,1.0,28.4,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
+PCB wiring harness,PCB strip PT-103 copper,6,8.0,0.4,27.4,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip HMI-101,5,250.5,108.5,494.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"
 PCB wiring harness,PCB strip HMI-101 copper,15,249.5,107.5,493.0,"FR4 flex/rigid strip, 1 mm, ENIG copper tracks"

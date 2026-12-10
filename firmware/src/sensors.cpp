@@ -30,10 +30,18 @@ void IRAM_ATTR tach1() { tachCount[1]++; }
 void IRAM_ATTR tach2() { tachCount[2]++; }
 
 // ---------------------------------------------------------------- I²C helpers
-bool muxSelect(uint8_t ch) {
-  Wire.beginTransmission(TCA_ADDR);
-  Wire.write((uint8_t)(1u << ch));
+bool muxWrite(uint8_t addr, uint8_t bits) {
+  Wire.beginTransmission(addr);
+  Wire.write(bits);
   return Wire.endTransmission() == 0;
+}
+// channels 0…7 on mux 1 (0x70), 8…15 on mux 2 (0x71). The other mux is closed (0x00) first, so only one channel
+// is open at a time. Its answer is not required: a mux that does not answer (hub unplugged) has no channel open,
+// and must not take the control sensors on the other mux down with it.
+bool muxSelect(uint8_t ch) {
+  if (ch >= MUX_CHANNELS) return false;
+  muxWrite(muxOther(ch), 0x00);
+  return muxWrite(muxAddr(ch), muxBit(ch));
 }
 // Sensirion CRC-8: polynomial 0x31, init 0xFF (SHT31, SDP810, SPS30)
 uint8_t crc8(const uint8_t* d, int n) {
@@ -88,6 +96,32 @@ bool sdpRead(uint8_t ch, float& dp) {
   return true;
 }
 
+// ---------------------------------------------------------------- DLHR-L10D (All Sensors, ±10 inH2O differential, single shot)
+// Start a single measurement (command 0xAA, sent as 0xAA 0x00 0x00), poll the status byte until the busy bit (bit 5)
+// clears, then read 7 bytes: status, 24-bit pressure, 24-bit temperature. No CRC: the status error bits are checked.
+// Pressure word → Pa: cfg::dlhrPa(), P [inH2O] = 1.25 · ((Pdig − 0.5·2^24) / 2^24) · 20 inH2O, × 249.0889 Pa/inH2O.
+// COMMISSIONING: check the command, the status bits and this conversion against the DLHR datasheet, and PDT-106
+// against a reference manometer across FAN-102, before A18 (supply-fan proving) is relied on.
+bool dlhrRead(uint8_t ch, float& dp) {
+  if (!muxSelect(ch)) return false;
+  Wire.beginTransmission(DLHR_ADDR);
+  Wire.write(0xAA); Wire.write(0x00); Wire.write(0x00);
+  if (Wire.endTransmission() != 0) return false;
+  uint8_t st = 0x20;
+  for (int i = 0; i < 25 && (st & 0x20); i++) {                    // a single conversion takes a few ms
+    vTaskDelay(pdMS_TO_TICKS(2));
+    if (Wire.requestFrom((int)DLHR_ADDR, 1) != 1) return false;
+    st = (uint8_t)Wire.read();
+  }
+  if (st & 0x20) return false;                                      // still busy after 50 ms
+  uint8_t d[7];
+  if (Wire.requestFrom((int)DLHR_ADDR, 7) != 7) return false;
+  for (int i = 0; i < 7; i++) d[i] = (uint8_t)Wire.read();
+  if (d[0] & 0x25) return false;                                    // busy (bit 5), memory (bit 2) or ALU (bit 0) error
+  dp = dlhrPa(((uint32_t)d[1] << 16) | ((uint32_t)d[2] << 8) | d[3]);
+  return true;
+}
+
 // ---------------------------------------------------------------- SPS30 (I²C, IEEE754 float output)
 bool spsStart(uint8_t ch) {
   if (!muxSelect(ch)) return false;
@@ -126,11 +160,8 @@ float dsTemp(DallasTemperature& bus, const uint8_t* rom, int index) {
 // ---------------------------------------------------------------- background task
 void sensorTask(void*) {
   xSemaphoreTake(i2c, portMAX_DELAY);
-  sdpStart(MUX_SDP_ROOM);
-  sdpStart(MUX_SDP_HEPA);
-  spsStart(MUX_SPS_ROOM);
-  spsStart(MUX_SPS_FILL);
-  spsStart(MUX_SPS_EXH);
+  for (uint8_t ch : {MUX_SDP_ROOM, MUX_SDP_HEPA, MUX_SDP_PRE, MUX_SDP_PANEL, MUX_SDP_BAG, MUX_SDP_DUCT}) sdpStart(ch);
+  for (uint8_t ch : {MUX_SPS_ROOM, MUX_SPS_FILL, MUX_SPS_EXH, MUX_SPS_SUPPLY}) spsStart(ch);
   xSemaphoreGive(i2c);
   dsA.requestTemperatures();
   dsB.requestTemperatures();
@@ -138,13 +169,18 @@ void sensorTask(void*) {
   uint32_t dsT = millis();
   for (;;) {
     rig::Measured n;
-    float t, rh, dp, a = NAN, b = NAN, a2 = NAN, b2 = NAN, a3 = NAN, b3 = NAN;
+    float t, rh, dp, a = NAN, b = NAN, a2 = NAN, b2 = NAN, a3 = NAN, b3 = NAN, a4 = NAN, b4 = NAN;
     xSemaphoreTake(i2c, portMAX_DELAY);
     if (sht31Read(MUX_SHT_FRESH, t, rh)) { n.TT101 = t; n.MT101 = rh; }
     if (sht31Read(MUX_SHT_SUPPLY, t, rh)) { n.TT105 = t; n.MT105 = rh; }
     if (sht31Read(MUX_SHT_ROOM, t, rh)) { n.TT106 = t; n.MT106 = rh; }
     if (sdpRead(MUX_SDP_ROOM, dp)) n.PDT101 = dp;
     if (sdpRead(MUX_SDP_HEPA, dp)) n.PDT102 = dp;
+    if (sdpRead(MUX_SDP_PRE, dp)) n.PDT103 = dp;
+    if (sdpRead(MUX_SDP_PANEL, dp)) n.PDT104 = dp;
+    if (sdpRead(MUX_SDP_BAG, dp)) n.PDT105 = dp;
+    if (dlhrRead(MUX_DLHR_FAN, dp)) n.PDT106 = dp;
+    if (sdpRead(MUX_SDP_DUCT, dp)) n.PDT107 = dp;
     // 1-Wire: conversions take 750 ms at 12 bit; read the last result, then start the next one
     if (millis() - dsT >= 800) {
       n.TT109 = dsTemp(dsA, ROM_TT109, 0); n.TT103 = dsTemp(dsA, ROM_TT103, 1); n.TT104 = dsTemp(dsA, ROM_TT104, 2);
@@ -154,16 +190,19 @@ void sensorTask(void*) {
     bool room = spsRead(MUX_SPS_ROOM, a, b);
     bool fill = spsRead(MUX_SPS_FILL, a2, b2);
     bool exh = spsRead(MUX_SPS_EXH, a3, b3);
+    bool sup = spsRead(MUX_SPS_SUPPLY, a4, b4);
     xSemaphoreGive(i2c);
     xSemaphoreTake(lock, portMAX_DELAY);
     // keep the previous value where this pass had nothing new (1-Wire every other pass, SPS30 once a second)
     auto upd = [](float& dst, float src) { if (!isnan(src)) dst = src; };
     upd(slow.TT101, n.TT101); upd(slow.MT101, n.MT101); upd(slow.TT105, n.TT105); upd(slow.MT105, n.MT105);
     upd(slow.TT106, n.TT106); upd(slow.MT106, n.MT106); upd(slow.PDT101, n.PDT101); upd(slow.PDT102, n.PDT102);
+    upd(slow.PDT103, n.PDT103); upd(slow.PDT104, n.PDT104); upd(slow.PDT105, n.PDT105); upd(slow.PDT106, n.PDT106); upd(slow.PDT107, n.PDT107);
     upd(slow.TT109, n.TT109); upd(slow.TT103, n.TT103); upd(slow.TT104, n.TT104); upd(slow.TT107, n.TT107); upd(slow.TT108, n.TT108);
     if (room) { slow.PT101 = a; slow.PT101R5 = b; }
     if (fill) { slow.PT101A = a2; slow.PT101A5 = b2; }
     if (exh) slow.PT102 = a3;
+    if (sup) slow.PT103 = a4;
     xSemaphoreGive(lock);
     vTaskDelayUntil(&last, pdMS_TO_TICKS(SENSOR_MS));
   }
@@ -229,9 +268,10 @@ void copySlow(rig::Measured& m) {
   xSemaphoreTake(lock, portMAX_DELAY);
   m.TT101 = slow.TT101; m.MT101 = slow.MT101; m.TT109 = slow.TT109; m.TT103 = slow.TT103; m.TT104 = slow.TT104;
   m.TT105 = slow.TT105; m.MT105 = slow.MT105; m.PDT101 = slow.PDT101; m.PDT102 = slow.PDT102;
+  m.PDT103 = slow.PDT103; m.PDT104 = slow.PDT104; m.PDT105 = slow.PDT105; m.PDT106 = slow.PDT106; m.PDT107 = slow.PDT107;
   m.TT106 = slow.TT106; m.MT106 = slow.MT106; m.TT107 = slow.TT107; m.TT108 = slow.TT108;
   m.PT101 = slow.PT101; m.PT101R5 = slow.PT101R5; m.PT101A = slow.PT101A; m.PT101A5 = slow.PT101A5;
-  m.PT102 = slow.PT102;
+  m.PT102 = slow.PT102; m.PT103 = slow.PT103;
   xSemaphoreGive(lock);
 }
 
@@ -253,16 +293,20 @@ void scan(Print& out) {
     }
   }
   xSemaphoreTake(i2c, portMAX_DELAY);
-  for (uint8_t ch = 0; ch < 8; ch++) {
-    if (!muxSelect(ch)) { out.println("TCA9548A not answering at 0x70"); break; }
-    out.printf("mux ch%u:", ch);
-    for (uint8_t ad = 0x08; ad < 0x78; ad++) {
-      if (ad == TCA_ADDR) continue;
-      Wire.beginTransmission(ad);
-      if (Wire.endTransmission() == 0) out.printf(" 0x%02X", ad);
+  for (uint8_t mux = 0; mux < 2; mux++) {
+    for (uint8_t c = 0; c < 8; c++) {
+      const uint8_t ch = mux * 8 + c;                    // muxSelect() channel number
+      if (!muxSelect(ch)) { out.printf("TCA9548A not answering at 0x%02X\n", muxAddr(ch)); break; }
+      out.printf("mux %u ch%u:", mux + 1u, c);
+      for (uint8_t ad = 0x08; ad < 0x78; ad++) {
+        if (ad == TCA1_ADDR || ad == TCA2_ADDR) continue;
+        Wire.beginTransmission(ad);
+        if (Wire.endTransmission() == 0) out.printf(" 0x%02X", ad);
+      }
+      out.println();
     }
-    out.println();
   }
+  muxWrite(TCA1_ADDR, 0x00); muxWrite(TCA2_ADDR, 0x00);   // all channels closed
   xSemaphoreGive(i2c);
 }
 

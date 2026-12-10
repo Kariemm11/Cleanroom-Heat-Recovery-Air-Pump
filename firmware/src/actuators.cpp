@@ -17,7 +17,6 @@ const Pwm FAN102{PIN_FAN102_PWM, 1, FAN_PWM_HZ, FAN_PWM_BITS};
 const Pwm FAN103{PIN_FAN103_PWM, 2, FAN_PWM_HZ, FAN_PWM_BITS};
 const Pwm CMP{PIN_CMP101, 4, CMP_PWM_HZ, CMP_PWM_BITS};
 const Pwm HTR{PIN_HTR101, 5, HEAT_PWM_HZ, HEAT_PWM_BITS};
-const Pwm HUM{PIN_HUM101, 6, HEAT_PWM_HZ, HEAT_PWM_BITS};
 
 void pwmSetup(const Pwm& p) {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -50,7 +49,7 @@ bool eevHomed = false;
 namespace actuators {
 
 void begin() {
-  for (const Pwm* p : {&FAN101, &FAN102, &FAN103, &CMP, &HTR, &HUM}) pwmSetup(*p);
+  for (const Pwm* p : {&FAN101, &FAN102, &FAN103, &CMP, &HTR}) pwmSetup(*p);
   pinMode(PIN_DV101, OUTPUT);
   pinMode(PIN_RV101, OUTPUT);
   pinMode(PIN_EEV_STEP, OUTPUT);
@@ -68,7 +67,7 @@ void begin() {
 void allOff() {
   fanWrite(FAN101, 0); fanWrite(FAN102, 0); fanWrite(FAN103, 0);
   diverterWrite(1);                                 // fail-safe: exhaust through the outer HEPA
-  pwmWrite(CMP, 0); pwmWrite(HTR, 0); pwmWrite(HUM, 0);
+  pwmWrite(CMP, 0); pwmWrite(HTR, 0);
   digitalWrite(PIN_RV101, LOW);
   eevTarget = 0;
 }
@@ -81,7 +80,6 @@ void apply(const rig::Outputs& u) {
   // 0–3.3 V PWM → RC filter → LM358 gain 1.5 → 0–5 V speed input; 0 = compressor off
   pwmWrite(CMP, u.cmp >= CMP_MIN_U ? u.cmp : 0.0f);
   pwmWrite(HTR, u.rh);
-  pwmWrite(HUM, u.hum);
   digitalWrite(PIN_RV101, u.rvCooling ? HIGH : LOW);
   eevTarget = u.eevSteps < 0 ? 0 : (u.eevSteps > EEV_STEPS_FULL ? EEV_STEPS_FULL : u.eevSteps);
 }

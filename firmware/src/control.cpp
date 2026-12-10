@@ -7,17 +7,22 @@ const AlarmDef ALARMS[ALARM_COUNT] = {
     {"A01", "Low supply airflow", 20, true},
     {"A02", "Clean-room pressure low", 25, true},
     {"A03", "Clean-room pressure high", 15, false},
-    {"A04", "Clean-room RH out of band", 120, false},
+    {"A04", "Clean-room RH above its limit — dehumidification cannot hold it", 120, false},
     {"A05", "Evaporator at frost limit, air pump capped", 30, false},
     {"A06", "Exhaust contaminated (PT-102): diverted to the outer BIBO HEPA", 5, true},
     {"A07", "Supply temperature off set point", 90, false},
     {"A08", "ACH below 20 /h", 30, false},
-    {"A09", "HEPA dP high, check filter", 10, false},
+    {"A09", "HEPA final filter ΔP high (PDT-102 > 450 Pa) — change the H13", 10, false},
     {"A10", "Room particles above alert limit (70 % of Grade B)", 60, false},
     {"A11", "Room particles above action limit (Grade B, 352 000 /m3)", 30, true},
     {"A12", "Fill point above Grade A limit (3 520 /m3)", 30, true},
     {"A13", "Sensor fault (a control input is missing)", 5, true},
     {"A14", "Fan tach: fan commanded but not turning", 10, true},
+    {"A15", "Pre-filter ΔP high (PDT-103 > 150 Pa) — change the pre-filter", 10, false},
+    {"A16", "Panel filter ΔP high (PDT-104 > 150 Pa) — change the panel filter", 10, false},
+    {"A17", "Bag filter ΔP high (PDT-105 > 250 Pa) — change the bag filter", 10, false},
+    {"A18", "Supply fan not proven (PDT-106 low) — fan or impeller fault", 20, true},
+    {"A19", "Supply air after the AHU HEPA above 3 520 /m³ (PT-103) — HEPA leak or bypass", 30, true},
 };
 
 const char* gradeOf(float c05, float c5) {
@@ -34,7 +39,7 @@ Controller::Controller() {
   L[2].init("L3 exhaust particles -> DV-101 (2-position)", 1.0f, 1.0f, 0, 1);
   L[3].init("L4 coil leaving temp -> CMP-101", 1.4f, 18.0f, 0, 1);
   L[4].init("L5 supply temp -> HTR-101", 1.6f, 14.0f, 0, 1);
-  L[5].init("L6 room RH -> HUM-101 / coil reset", 2.0f, 120.0f, 0, 1);
+  L[5].init("L6 room RH limit -> cooling-coil reset (summer dehumidification)", 2.0f, 120.0f, 0, 1);
   L[6].init("L7 room pressure -> FAN-103", 0.35f, 1.5f, 0, 1);
   L[7].init("L8 room temp -> supply set point (cascade)", 1.5f, 300.0f, 0, 1);
   L[2].out = 1.0f;            // the exhaust starts on the HEPA bypass until PT-102 proves it clean
@@ -63,15 +68,22 @@ void Controller::step(const Measured& m, float dt) {
     if (flowOk) L[0].run((sp.flow - m.FT102) / 20.0f, dt);
     // L2: 100 % fresh air, so the fresh-air compressor keeps the header balanced (FT-101 follows FT-102)
     if (flowOk && faOk) L[1].run((m.FT102 - m.FT101) / 20.0f, dt);
-    if (rhOk) { float e6 = (sp.rh - m.MT106) / 100.0f; L[5].run(winter ? e6 : -e6, dt); }
-    const float reset = winter ? 0.0f : 6.0f * L[5].out;          // summer: lower the coil set point to dehumidify
+    // L6 RH limit (summer only): MT-106 above the limit lowers the coil set point to dehumidify. Nothing adds
+    // moisture in winter, so the room RH floats and L6 holds 0 (integrator too: bumpless into summer).
+    if (winter) L[5].i = L[5].out = 0;
+    else if (rhOk) L[5].run((m.MT106 - sp.rh) / 100.0f, dt);
+    const float reset = winter ? 0.0f : 6.0f * L[5].out;
     // L8 cascade: the room temperature set point resets the supply set point (bumpless from the fixed one)
     const float lo = winter ? 12.0f : 10.0f, hi = winter ? 35.0f : 26.0f;
     if (l8Season != (int)season) { L[7].i = L[7].out = clampf((S.sup - lo) / (hi - lo), 0, 1); l8Season = (int)season; }
     if (sp.roomCtl && ok(m.TT106)) { L[7].run((S.room - m.TT106) / 10.0f, dt); k.supSP = lo + L[7].out * (hi - lo); }
     else { k.supSP = S.sup; L[7].i = L[7].out = clampf((S.sup - lo) / (hi - lo), 0, 1); }
-    k.coilSP = fminf(S.coil - reset, k.supSP - (winter ? 0.0f : 0.5f));   // never condition past the supply set point
-    if (coilOk) { float pv = winter ? m.TT103 : m.TT104; L[3].run((winter ? 1.0f : -1.0f) * (k.coilSP - pv) / 50.0f, dt); }
+    // FAN-102 sits after the coils and warms the air ≈2 K (clean filters) … ≈6 K (loaded) before TT-105: learn it
+    // while the PTC is off, and aim the coil that much lower, or TT-105 sits above the supply set point (A07)
+    const float pv4 = winter ? m.TT103 : m.TT104;
+    if (proving && u.rh < 0.02f && supOk && coilOk) fh += (clampf(m.TT105 - pv4, 0, 8) - fh) * (1.0f - expf(-dt / 60.0f));
+    k.coilSP = fminf(S.coil - reset, k.supSP - fh - (winter ? 0.0f : 0.5f));   // never condition past the supply set point
+    if (coilOk) L[3].run((winter ? 1.0f : -1.0f) * (k.coilSP - pv4) / 50.0f, dt);
     if (supOk) L[4].run((k.supSP - m.TT105) / 50.0f, dt);
     if (dpOk) L[6].run((m.PDT101 - sp.dp) / 100.0f, dt);
     if (!proving) { L[3].i = fminf(L[3].i, 0); L[4].i = fminf(L[4].i, 0); }
@@ -87,9 +99,8 @@ void Controller::step(const Measured& m, float dt) {
     tgt.cmp = (proving && hpOk) ? L[3].out : 0.0f;
     if (frost) tgt.cmp = fminf(tgt.cmp, u.cmp - 0.05f * dt);    // ramp down while frosting
     tgt.rh = proving ? L[4].out : 0.0f;
-    tgt.hum = (proving && winter && (!ok(m.MT105) || m.MT105 < 85.0f)) ? L[5].out : 0.0f;
     // PTC only with the supply fan proven turning
-    if (ok(m.rpm102) && m.rpm102 < 300.0f) tgt.rh = 0, tgt.hum = 0;
+    if (ok(m.rpm102) && m.rpm102 < 300.0f) tgt.rh = 0;
   }
 
   // L3 exhaust diverter (2-position, runs even with RUN off): PT-102 above the trip level for 5 s →
@@ -129,7 +140,6 @@ void Controller::step(const Measured& m, float dt) {
   u.dv = slewTo(u.dv, tgt.dv, 0.1f, dt);      // 10 s stroke (spring return about the same)
   u.cmp = slewTo(u.cmp, tgt.cmp, 0.1f, dt);
   u.rh = slewTo(u.rh, tgt.rh, 0.5f, dt);
-  u.hum = slewTo(u.hum, tgt.hum, 0.5f, dt);
   if (!on) { float dv = u.dv; u = Outputs{}; u.dv = dv; }
   diverted = u.dv > 0.5f;
   u.rvCooling = season == Season::Summer;
@@ -149,7 +159,7 @@ void Controller::energy(const Measured& m, float dt) {
   const bool winter = season == Season::Winter;
   float V = ok(m.VT101) ? m.VT101 : 24.0f;
   float Pcmp = ok(m.CT101) ? V * fmaxf(m.CT101, 0) : 0, Pfans = ok(m.CT102) ? V * fmaxf(m.CT102, 0) : 0;
-  float Pheat = ok(m.CT103) ? V * fmaxf(m.CT103, 0) : 0;
+  float Pheat = ok(m.CT103) ? V * fmaxf(m.CT103, 0) : 0;      // CT-103: HTR-101 PTC reheat only
   float Pctl = on ? sp.ctrlW : 0.6f;
   k.P = Pcmp + Pfans + Pheat + Pctl;
 
@@ -157,7 +167,6 @@ void Controller::energy(const Measured& m, float dt) {
   if (ok(m.FT102) && ok(m.TT101) && ok(m.TT105)) {
     const float Q = fmaxf(m.FT102, 0), Cs = capRate(Q);
     const float Tmb = m.TT101;                                  // 100 % fresh air straight from outdoors
-    const float Phum = u.hum * sp.humRatedW;
     float Phc = 0, Preheat = 0;
     if (winter && ok(m.TT103)) {
       Phc = Cs * fmaxf(0, m.TT103 - Tmb);                       // electric pre-heat
@@ -170,7 +179,7 @@ void Controller::energy(const Measured& m, float dt) {
       Phc = (Cs * fmaxf(0, Tmb - m.TT104) + lat) / sp.copBase;  // plain chiller
       Preheat = Cs * fmaxf(0, m.TT105 - m.TT104 - 0.15f);
     }
-    Pb = Phc + Preheat + Phum + Pfans + Pctl;
+    Pb = Phc + Preheat + Pfans + Pctl;
   }
   k.Pbase = ok(Pb) ? Pb : k.P;
   k.saving = k.Pbase > 0.1f ? 1.0f - k.P / k.Pbase : 0;
@@ -185,7 +194,7 @@ void Controller::alarms(const Measured& m, float dt) {
   c[A01] = on && ok(m.FT102) && m.FT102 < 0.8f * sp.flow;
   c[A02] = on && ok(m.PDT101) && m.PDT101 < 5.0f;
   c[A03] = on && ok(m.PDT101) && m.PDT101 > 40.0f;
-  c[A04] = on && ok(m.MT106) && fabsf(m.MT106 - sp.rh) > 10.0f;
+  c[A04] = on && ok(m.MT106) && m.MT106 > sp.rh + 10.0f;          // high only: a dry winter room is normal
   c[A05] = on && frost;
   c[A06] = !ok(m.PT102) || m.PT102 > sp.pxTrip;
   c[A07] = on && ok(m.TT105) && fabsf(m.TT105 - k.supSP) > 2.0f;
@@ -198,6 +207,12 @@ void Controller::alarms(const Measured& m, float dt) {
                   !(season == Season::Winter ? ok(m.TT103) : ok(m.TT104)));
   c[A14] = on && ((u.sf > 0.2f && ok(m.rpm102) && m.rpm102 < 100.0f) || (u.fa > 0.2f && ok(m.rpm101) && m.rpm101 < 100.0f) ||
                   (u.ef > 0.2f && ok(m.rpm103) && m.rpm103 < 100.0f));
+  // monitoring sensors (not in A13): AHU filters at their final ΔP, supply-fan proving, supply air after the AHU HEPA
+  c[A15] = on && ok(m.PDT103) && m.PDT103 > 150.0f;
+  c[A16] = on && ok(m.PDT104) && m.PDT104 > 150.0f;
+  c[A17] = on && ok(m.PDT105) && m.PDT105 > 250.0f;
+  c[A18] = on && u.sf >= 0.15f && ok(m.PDT106) && m.PDT106 < 0.3f * 496.0f * powf(sp.flow / 6.0f, 1.6f);   // 30 % of the clean design rise
+  c[A19] = ok(m.PT103) && m.PT103 > 3520.0f;
   for (int i = 0; i < ALARM_COUNT; i++) {
     alarmT[i] = c[i] ? alarmT[i] + dt : 0;
     alarm[i] = alarmT[i] >= ALARMS[i].delay;

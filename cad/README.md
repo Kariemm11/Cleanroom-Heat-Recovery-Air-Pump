@@ -2,18 +2,18 @@
 
 | File | Contents |
 |---|---|
-| `cleanroom-rig-assembly.step` | The whole rig: AP214 STEP, millimetres, 9 sub-assemblies, 181 named parts (298 coloured bodies), 1 445 solids |
+| `cleanroom-rig-assembly.step` | The whole rig: AP214 STEP, millimetres, 9 sub-assemblies, 201 named parts (328 coloured bodies), 1 534 solids |
 | `plant-system-AHU-and-air-pump-in-parallel.step` | **The plant on its own**: AHU + heat-recovery air-pump unit (working in parallel on one R32 circuit) + fresh-air compressor + exhaust safety train + ductwork |
 | `step/*.step` | One file per sub-assembly, for working on a unit on its own |
-| `parts/<sub-assembly>/*.step` | **One STEP file per part** (181), with its colours, at its position in the rig |
+| `parts/<sub-assembly>/*.step` | **One STEP file per part** (201), with its colours, at its position in the rig |
 | `dwg/cleanroom-rig-assembly.dwg` | **3D DWG** (AutoCAD) of the whole rig: one layer per sub-assembly, one block per part, true colours, mm, Z up |
 | `dwg/plant-system-AHU-and-air-pump-in-parallel.dwg` | **3D DWG** of the plant working in parallel (same parts as the plant STEP) |
-| `dwg/sub-assemblies/*.dwg`, `dwg/parts/<sub-assembly>/*.dwg` | 3D DWG of every sub-assembly (9) and every part (181) |
-| `dxf3d/…-3D.dxf` | The same 3D set as DXF (whole rig, plant system, 9 sub-assemblies, 181 parts) |
+| `dwg/sub-assemblies/*.dwg`, `dwg/parts/<sub-assembly>/*.dwg` | 3D DWG of every sub-assembly (9) and every part (201) |
+| `dxf3d/…-3D.dxf` | The same 3D set as DXF (whole rig, plant system, 9 sub-assemblies, 201 parts) |
 | `dxf/cleanroom-rig-assembly.dxf` | 2D general arrangement of the whole rig: front, top and right-side views (first-angle), hidden lines dashed |
 | `dxf/plant-system-AHU-and-air-pump-in-parallel.dxf` | 2D front, top and side views of the plant system |
 | `dxf/sub-assemblies/*.dxf` | The same three 2D views for each of the 9 sub-assemblies |
-| `dxf/parts/<sub-assembly>/*.dxf` | The three 2D views of every part (181 DXF files) |
+| `dxf/parts/<sub-assembly>/*.dxf` | The three 2D views of every part (201 DXF files) |
 | `dxf/enclosure-panels/*.dxf` | Flat **cutting profiles** for the 9 acrylic panels (outline + every cut-out), 1:1 in mm, for a laser cutter |
 | `drawings/rig-2D-views.pdf` | All the 2D view sheets (assembly + sub-assemblies) in one PDF; the sheets are also in `drawings/views/*.svg` |
 | `BOM.csv` | Every part: sub-assembly, body count, bounding size (mm), material / finish |

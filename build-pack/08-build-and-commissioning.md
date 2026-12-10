@@ -1,6 +1,6 @@
 # Build and commissioning guide
 
-These are the steps to turn the CAD, the wiring and the firmware into a working rig, and then prove it works. Read the *Fit check* (calculations §17) first: the AHU and the air pump keep Model C's shape, so the compressor, receiver, accumulator, humidifier boiler and blowers mount on the plant-room floor beside them.
+These are the steps to turn the CAD, the wiring and the firmware into a working rig, and then prove it works. Read the *Fit check* (calculations §17) first: the AHU and the air pump keep Model C's shape, so the compressor, receiver, accumulator and blowers mount on the plant-room floor beside them.
 
 ## 1. Mechanical build
 
@@ -11,7 +11,9 @@ These are the steps to turn the CAD, the wiring and the firmware into a working 
 5. **Filters.** Cut the filter media to the CAD faces. Bond the H13 (AHU) and H14 (terminals, LAF, outer housing) media into their frames with polyurethane, then **leak-scan** every frame with a particle counter before use. Every terminal is **bag-in/bag-out**: fit the change ring and a PVC change bag to each housing, so a used filter is bagged out without being touched.
 6. **Clean room.** Fit the false ceiling at 400 mm with its three BIBO ceiling terminals (terminal 1 over the room; terminals 2 + 3, 72 × 72 mm, above and just behind the operator, fed by a tee at the end of the riser), the three low-level BIBO exhaust terminals (two in the partition; the third low on the right wall behind the operator, with its housing outside the wall and collector C run outside the right and back walls into the plant room), the hinged door with an EPDM seal, the pass box (two doors with a mechanical interlock, UV lamp) and the staging bench beside it. Set the vial filling machine and the operator position along the right wall, the operator's back to the right wall (under ceiling terminals 2 + 3, in front of exhaust terminal 3), and hang the **LAF hood** over the filler with its PVC skirts down to the RABS.
 7. **Exhaust safety.** Fit PT-102 (SPS30 with a short sample probe) and TT-107 on the exhaust main, then DV-101 (spring-return actuator, SPDT end switch wired into the J4 fan feed), the outer BIBO HEPA and FAN-103B on a shelf beside the fresh-air compressor, and the common roof stack with its rain cap. Run the air-pump unit's exhaust up the back-left corner and along the top of the plant room to the same stack, with a backdraft damper on each branch.
-8. **Sensors.** Fit DS18B20 probes in the air stream (not touching a coil; TT-109 at the AHU inlet), the SHT31s in a shaded spot of the stream, and the D6F flow sensors on straight runs (≥ 5 D upstream, 2 D downstream). Run the SDP810 tubes to the room and to a lab reference port, and the HEPA ΔP tubes across the filter.
+8. **Sensors.** Fit DS18B20 probes in the air stream (not touching a coil; TT-109 at the AHU inlet), the SHT31s in a shaded spot of the stream, and the D6F flow sensors on straight runs (≥ 5 D upstream, 2 D downstream). Run PDT-101's tubes to the room and to a lab reference port.
+9. **AHU ΔP transmitters.** The four mechanical filter ΔP gauges on the AHU casing are replaced by transmitters: PDT-103 (pre-filter), PDT-104 (panel filter), PDT-105 (bag filter) and PDT-102 (H13 HEPA), all SDP810-500Pa, and PDT-106 (All Sensors DLHR-L10D) across FAN-102. Fit barbed taps upstream and downstream of each filter and at the fan inlet and outlet; where one point serves two transmitters (between the pre-filter and the panel filter, and between the panel and the bag filter) use one tap and a tee. Run short silicone impulse tubes with no kinks or low points, + to the upstream tap (PDT-106: + to the fan outlet, − to the fan inlet). Mount the AHU sensor-hub board (mux 2) on the casing beside them (`04-pcb-and-harness.md`).
+10. **Supply-air station.** On the supply riser in the plant room, after FT-102 and just before the supply duct passes through the partition into the clean room: TT-105 / MT-105 (SHT31, moved here from the AHU) in the air stream; a riser tap to PDT-107's + port, with its − port open to the plant room; and PT-103's 316L isokinetic probe facing upstream in the riser, with a short sample tube to the SPS30. Size the probe inlet so its velocity matches the riser's (≈ 2.5 m/s at 6 m³/h, calculations §11).
 
 ## 2. Refrigerant circuit (certified technician only)
 
@@ -28,20 +30,22 @@ Use R32 (A2L) and work to EU F-gas Regulation 2024/573.
 1. Build the main PCB and the strips (`04-pcb-and-harness.md`). Follow the power sheet (`03-wiring-power.svg`): fuses F1–F5, the CT placement and the 0 V star point.
 2. Before connecting the ESP32, check that 24 V comes up through a current-limited supply, the buck gives 5.0 V, and there is no short on any J connector.
 3. Fit the PTC thermal fuse (130 °C) in series. Connect PE from the PSU to the rig frame.
+4. Plug the AHU sensor-hub board into J25 only after these checks pass, and check +3.3 V and +5 V at its H-IN connector before its sensors are connected.
 
 ## 4. Firmware
 
-Flash it as in `firmware/README.md`. At first boot, check the **SCAN** printout, paste the 1-Wire ROM codes into `config.h` and reflash. Then send `RUN off` and `ZERO` with all loads off.
+Flash it as in `firmware/README.md`. At first boot, check the **SCAN** printout on both muxes (the devices expected on each channel are in `04-pcb-and-harness.md`, build order step 2), paste the 1-Wire ROM codes into `config.h` and reflash. Then send `RUN off` and `ZERO` with all loads off.
 
 ## 5. Sensor calibration
 
 | Sensor | Method | Accept |
 |---|---|---|
 | FT-101, FT-102 (D6F) | Fill the `D6F_V`/`D6F_MS` table from the datasheet curve. Measure each flow against a reference: a calibrated vane anemometer in a straight tube, or the bag method (time to fill a known volume). Adjust `FT10x_KP`. | ±5 % at 3 and 6 m³/h |
-| PDT-101, PDT-102 (SDP810) | Zero with both ports open to the same air. Check against an inclined manometer. | ±1 Pa at 15 Pa |
+| PDT-101 … PDT-105, PDT-107 (SDP810) | Zero with both ports open to the same air (fans off, impulse tubes pulled off). Check against an inclined manometer, or a digital manometer on the same taps. | 0 ± 1 Pa open; ±1 Pa at 15 Pa (PDT-101); ±5 % at the clean filter ΔP |
+| PDT-106 (DLHR-L10D) | Zero the same way. Check the firmware's conversion against the DLHR datasheet: for this differential part ΔP = 1.25 · (P_raw − 0.5 · 2²⁴) / 2²⁴ · 20 inH₂O, with 1 inH₂O = 249.09 Pa, so 0 Pa is P_raw ≈ 8 388 608 (0.5 · 2²⁴) and +10 inH₂O is 0.9 · 2²⁴. Apply a known ΔP (e.g. 500 Pa) to the + port and check the value and the sign. | zero within the datasheet offset; ±5 % at 500 Pa |
 | TT/MT (SHT31), TT (DS18B20) | Put all the probes together in one still-air box beside a reference thermometer for 30 min. Note the offsets in `config.h` if any are > 0.3 K. | ±0.3 K, ±3 % RH |
 | CT-101 … 103 (ACS712) | Zero with the loads off. Check against a clamp meter or bench supply at about 1 A. | ±20 mA |
-| PT-101 (SPS30) | Compare with a reference counter next to it. The SPS30 is for trends and demonstrations only. | indicative |
+| PT-101 … PT-103 (SPS30) | Compare with a reference counter next to it. The SPS30 is for trends and demonstrations only. | indicative |
 
 ## 6. Loop tuning and checks
 
@@ -50,10 +54,34 @@ Bring the loops in one at a time. Put the others in `MAN` at a fixed output.
 1. **L1 airflow** (FAN-102): step the set point 5 → 6 m³/h. FT-102 should settle within 10 s without oscillating.
 2. **L7 room pressure** (FAN-103): the room should hold +15 Pa ±2 Pa. Open the door: A02 is raised, and it should recover within 30 s after the door closes.
 3. **L2 fresh-air header**: FT-101 should follow FT-102 within 0.2 m³/h. **L3 diverter**: `SET trip 10` makes the clean exhaust count as dirty: DV-101 must throw to the HEPA within 5 s + its stroke, FAN-103B must start, A06 must show, and in winter the compressor must stop. `SET trip 1000` again: DV-101 returns after 60 s. Pull the J5 plug (or `RUN off`): DV-101 must spring to the HEPA.
-4. **L4 compressor**, **L5 PTC**, **L6 humidifier**: these are slow loops. Give each 30 min and log with the live monitor. Retune K_p/T_i only if a loop oscillates: halve K_p first.
-5. **Interlocks:** stop the supply fan with `MAN L1 0`. The PTC, humidifier and compressor must drop out within 1 s.
+4. **L4 compressor**, **L5 PTC**, **L6 RH limit** (summer only: it lowers the cooling-coil set point while MT-106 is above the RH limit; in winter it holds 0 and the room RH floats): these are slow loops. Give each 30 min and log with the live monitor. Retune K_p/T_i only if a loop oscillates: halve K_p first.
+5. **Interlocks:** stop the supply fan with `MAN L1 0`. The PTC and the compressor must drop out within 1 s.
 
-## 7. Performance tests
+## 7. AHU filters, supply fan and supply-air station
+
+Do this with new (clean) filters, before the performance tests, and log it with the live monitor. The clean and final values are those of calculations §12.
+
+1. **Zero** every ΔP transmitter with both ports open (§5), then refit the impulse tubes: + to the upstream tap, PDT-106's + to the fan outlet, PDT-107's + to the riser tap with its − port open to the plant room. Check PDT-106's DLHR-L10D conversion against its datasheet (§5).
+2. **Filters at 6 m³/h.** `RUN on`, `SET flow 6.0`, and wait until FT-102 and FT-101 settle at 6.0 m³/h (the pre-filter carries FAN-101's flow). Check each filter's ΔP against its clean value:
+
+    | Tag | Filter | Clean at 6 m³/h | Final (alarm) |
+    |---|---|---|---|
+    | PDT-103 | outdoor-air pre-filter (ISO Coarse 60 %) | 40 Pa | 150 Pa (A15) |
+    | PDT-104 | panel filter (ISO ePM10 50 %) | 40 Pa | 150 Pa (A16) |
+    | PDT-105 | bag filter (ISO ePM1 55 %) | 80 Pa | 250 Pa (A17) |
+    | PDT-102 | H13 HEPA | 145 Pa | 450 Pa (A09) |
+
+    A reading far below the clean value means air passing the filter frame or a loose tube; far above, a blocked or wrong filter or a tube on the wrong tap. Record the clean readings: they start each filter's loading record.
+
+3. **Supply fan.** PDT-106 (FAN-102 outlet − inlet) must read ≈ 496 Pa, the clean supply-path total. A much lower value with the fan running means a fan or impeller fault, a tube off, or air leaking past the fan.
+4. **Supply-air station.** Record PDT-107: ≈ 146 Pa (the terminal HEPAs, their face screens and the +15 Pa room). It rises towards ≈ 476 Pa as the terminal HEPAs load.
+5. **PT-103** after the AHU HEPA must read well below 3 520 /m³ (design ≈ 320 /m³ with 2 × 10⁷ /m³ outdoors). A higher count means a leak in the H13 or past its frame: scan it (§1 step 5) before going on.
+6. **Alarms A15–A19**, with `RUN on`:
+    - **A15, A16, A17:** take both impulse tubes off the transmitter and apply a test pressure across its ports with a hand pump, reading a reference manometer on a tee: 160 Pa on PDT-103 (A15) and PDT-104 (A16), 260 Pa on PDT-105 (A17). The alarm (warning) must come up after 10 s and clear when the pressure is released. Refit the tubes.
+    - **A18:** take both tubes off PDT-106 while FAN-102 runs. It reads 0 Pa, below 0.3 × 496 ≈ 149 Pa at 6 m³/h, so A18 (serious) must come up after 20 s. It clears when the tubes are refitted.
+    - **A19:** pull PT-103's sample tube off the probe, so the SPS30 draws plant-room air (about 10⁷ /m³). A19 (serious) must come up after 30 s, and clear when the tube is refitted and the count has fallen.
+
+## 8. Performance tests
 
 1. **ACH.** ACH = FT-102 / 0.0953 m³. Cross-check with a tracer decay: fill the room with smoke or CO₂, then log the decay. ACH = ln(C₀/C)/t.
 2. **Recovery time 100:1.** Raise the particle count with a smoke puff and time the drop to 1 % on PT-101. Expect about 4.6/ACH h, ≈ 4.4 min at 62.9 ACH.
@@ -63,12 +91,12 @@ Bring the loops in one at a time. Put the others in `MAN` at a fixed output.
    - Saving = 1 − E_A / E_B. Compare it with the live twin's figure. The model predicts 50 % (winter design) and 34 % (summer design).
 4. **Containment.** Check that the room holds Grade B in operation (PT-101 < 352 000 /m³) and the fill point Grade A under the LAF (PT-101A < 3 520 /m³) with the filler running and the operator present. Opening the pass box door should give only a short, small rise. Smoke test: smoke released at the filler must move away from the operator, towards the low-level exhausts. Release test: a puff of test dust at the filler must throw DV-101 (PT-102 above the trip level) and the exhaust must return to the air pump a few minutes later.
 
-## 8. Safety checklist
+## 9. Safety checklist
 
 - [ ] PE connected; mains part in a closed enclosure; 24 V fuses fitted.
-- [ ] PTC thermal fuse in series; heaters cannot run without airflow (test it).
+- [ ] PTC thermal fuse in series; the PTC cannot run without airflow (test it).
 - [ ] Refrigerant charge recorded and labelled (R32, A2L, GWP 675, mass); leak test passed.
-- [ ] Steam humidifier hot surfaces guarded; water topped up with demineralised water.
+- [ ] A18 (supply fan not proven) and A19 (supply air after the AHU HEPA) tested (§7).
 - [ ] UV lamp in the pass box only runs with both doors closed.
 - [ ] DV-101 springs to the HEPA bypass with the power off; the bypass stack is away from the fresh-air intake.
 - [ ] Every BIBO housing has a change bag fitted; used filters are bagged out, never handled.

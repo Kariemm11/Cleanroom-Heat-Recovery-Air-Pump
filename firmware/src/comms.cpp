@@ -32,7 +32,7 @@ void help(Print& o) {
 }
 
 void printSettings(Print& o, const rig::Controller& c) {
-  o.printf("# flow %.2f m3/h (100 %% fresh air), RH %.0f %%, dP %.1f Pa, EF %.2f, COP base %.1f\n", c.sp.flow, c.sp.rh, c.sp.dp, c.sp.ef, c.sp.copBase);
+  o.printf("# flow %.2f m3/h (100 %% fresh air), RH limit %.0f %%, dP %.1f Pa, EF %.2f, COP base %.1f\n", c.sp.flow, c.sp.rh, c.sp.dp, c.sp.ef, c.sp.copBase);
   o.printf("# PT-102 trip %.0f /m3, reset %.0f /m3, DV-101 %s\n", c.sp.pxTrip, c.sp.pxReset, c.diverted ? "to outer HEPA" : "to air pump");
   o.printf("# winter coil %.1f sup %.1f room %.1f | summer coil %.1f sup %.1f room %.1f | control %s (supply SP now %.1f)\n", c.sp.winter.coil, c.sp.winter.sup, c.sp.winter.room,
            c.sp.summer.coil, c.sp.summer.sup, c.sp.summer.room, c.sp.roomCtl ? "room (L8 cascade)" : "fixed supply", c.k.supSP);
@@ -154,14 +154,15 @@ void telemetry(Print& o, const rig::Controller& c, const rig::Measured& m) {
   o.print(",\"s\":{");
   num(o, "TT101", m.TT101, 2); num(o, "MT101", m.MT101, 1); num(o, "FT101", m.FT101, 2); num(o, "TT109", m.TT109, 2);
   num(o, "TT103", m.TT103, 2); num(o, "TT104", m.TT104, 2); num(o, "TT105", m.TT105, 2); num(o, "MT105", m.MT105, 1);
-  num(o, "FT102", m.FT102, 2); num(o, "PDT101", m.PDT101, 2); num(o, "PDT102", m.PDT102, 1); num(o, "TT106", m.TT106, 2);
-  num(o, "MT106", m.MT106, 1); num(o, "TT107", m.TT107, 2); num(o, "TT108", m.TT108, 2); num(o, "CT101", m.CT101, 3);
+  num(o, "FT102", m.FT102, 2); num(o, "PDT101", m.PDT101, 2); num(o, "PDT102", m.PDT102, 1); num(o, "PDT103", m.PDT103, 1);
+  num(o, "PDT104", m.PDT104, 1); num(o, "PDT105", m.PDT105, 1); num(o, "PDT106", m.PDT106, 1); num(o, "PDT107", m.PDT107, 1);
+  num(o, "TT106", m.TT106, 2); num(o, "MT106", m.MT106, 1); num(o, "TT107", m.TT107, 2); num(o, "TT108", m.TT108, 2); num(o, "CT101", m.CT101, 3);
   num(o, "CT102", m.CT102, 3); num(o, "CT103", m.CT103, 3); num(o, "VT101", m.VT101, 2); num(o, "PT101", m.PT101, 0);
   num(o, "PT101R5", m.PT101R5, 0); num(o, "PT101A", m.PT101A, 0); num(o, "PT101A5", m.PT101A5, 0); num(o, "PT102", m.PT102, 0);
-  num(o, "RPM101", m.rpm101, 0); num(o, "RPM102", m.rpm102, 0); num(o, "RPM103", m.rpm103, 0, false);
+  num(o, "PT103", m.PT103, 0); num(o, "RPM101", m.rpm101, 0); num(o, "RPM102", m.rpm102, 0); num(o, "RPM103", m.rpm103, 0, false);
   o.print("},\"u\":{");
   num(o, "fa", c.u.fa, 3); num(o, "sf", c.u.sf, 3); num(o, "ef", c.u.ef, 3); num(o, "dv", c.u.dv, 2); num(o, "cmp", c.u.cmp, 3);
-  num(o, "rh", c.u.rh, 3); num(o, "hum", c.u.hum, 3); num(o, "eev", (float)c.u.eevSteps, 0); num(o, "rv", c.u.rvCooling ? 1.0f : 0.0f, 0, false);
+  num(o, "rh", c.u.rh, 3); num(o, "eev", (float)c.u.eevSteps, 0); num(o, "rv", c.u.rvCooling ? 1.0f : 0.0f, 0, false);
   o.print("},\"k\":{");
   num(o, "ach", c.k.ach, 1); num(o, "f", c.k.f, 2); num(o, "P", c.k.P, 2); num(o, "Pb", c.k.Pbase, 2); num(o, "sav", c.k.saving, 3);
   num(o, "co2h", c.k.co2h, 2); num(o, "co2hb", c.k.co2hBase, 2); num(o, "coilSP", c.k.coilSP, 1); num(o, "supSP", c.k.supSP, 1);
@@ -180,7 +181,8 @@ void hmi(Print& o, const rig::Controller& c, const rig::Measured& m) {
   nx(o, "tt103", m.TT103, 1); nx(o, "tt104", m.TT104, 1); nx(o, "tt105", m.TT105, 1); nx(o, "mt105", m.MT105, 0);
   nx(o, "ft102", m.FT102, 2); nx(o, "pdt101", m.PDT101, 1); nx(o, "pdt102", m.PDT102, 0); nx(o, "tt106", m.TT106, 1);
   nx(o, "mt106", m.MT106, 0); nx(o, "tt107", m.TT107, 1); nx(o, "tt108", m.TT108, 1);
-  nx(o, "pt101", m.PT101 / 1000.0f, 0, "k"); nx(o, "pt101a", m.PT101A, 0); nx(o, "pt102", m.PT102, 0);
+  nx(o, "pdt103", m.PDT103, 0); nx(o, "pdt104", m.PDT104, 0); nx(o, "pdt105", m.PDT105, 0); nx(o, "pdt106", m.PDT106, 0); nx(o, "pdt107", m.PDT107, 0);
+  nx(o, "pt101", m.PT101 / 1000.0f, 0, "k"); nx(o, "pt101a", m.PT101A, 0); nx(o, "pt102", m.PT102, 0); nx(o, "pt103", m.PT103, 0);
   nx(o, "ach", c.k.ach, 1); nx(o, "pw", c.k.P, 1, " W"); nx(o, "pwb", c.k.Pbase, 1, " W"); nx(o, "sav", c.k.saving * 100, 0, " %");
   nx(o, "co2", c.k.co2h, 1, " g/h"); nx(o, "ewh", (float)c.Ewh, 1, " Wh");
   nxs(o, "mode", c.season == rig::Season::Winter ? (c.recovery ? "WINTER - RECOVERY ON" : "WINTER - BASELINE") : (c.recovery ? "SUMMER - RECOVERY ON" : "SUMMER - BASELINE"));

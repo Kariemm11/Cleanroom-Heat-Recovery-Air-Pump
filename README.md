@@ -11,7 +11,7 @@ This repository has two parts:
 |---|---|---|
 | **3D simulation** | An interactive, live-running digital twin with HMI, control loops, energy, CO₂, ACH, airborne particles and a contamination containment screen | [`index.html`](index.html) |
 | **Build pack** | Everything needed to build the real rig: wiring diagrams, I/O list, PCB and harness, electronics BOM, ESP32-S3 firmware, all equations and sizing (ducts, fans, actuators, refrigerant, electrics), build and commissioning guide, live monitor | [`build-pack/`](build-pack/), [`firmware/`](firmware/) |
-| **3D CAD design** | 3D **STEP** (SolidWorks), 3D **DWG** (AutoCAD) and 3D **DXF** of the whole rig, the plant system (AHU + air-pump unit working in parallel), every sub-assembly and every part (181 named, coloured parts in 9 sub-assemblies), plus 2D DXF views of all of them | [`cad/`](cad/) |
+| **3D CAD design** | 3D **STEP** (SolidWorks), 3D **DWG** (AutoCAD) and 3D **DXF** of the whole rig, the plant system (AHU + air-pump unit working in parallel), every sub-assembly and every part (201 named, coloured parts in 9 sub-assemblies), plus 2D DXF views of all of them | [`cad/`](cad/) |
 
 ![The rig in the simulator](docs/img/rig-overview.jpg)
 
@@ -41,12 +41,12 @@ The rig is designed for **hazardous material**:
 
 | Zone | Contents |
 |---|---|
-| **Plant room** (x < 0) | **AHU, single deck, 100 % fresh air**: outdoor-air pre-filter, fresh-air plenum (no mixing box, no core), panel + bag filters, **pre-heat coil**, cooling coil, droplet eliminator, **reheat coil**, steam humidifier, supply fan, H13 HEPA, attenuator. **Heat-recovery air-pump unit** behind it with the non-contact **Cu plate core** (Ra ≤ 0.8 µm), the exhaust-air coil and FAN-103. R32 compressor, receiver, accumulator, 4-way valve and EEV under the AHU. |
+| **Plant room** (x < 0) | **AHU, single deck, 100 % fresh air**: outdoor-air pre-filter, fresh-air plenum (no mixing box, no core), panel + bag filters, **pre-heat coil**, cooling coil, droplet eliminator, **reheat coil**, supply fan, H13 HEPA, attenuator (no humidifier). **ΔP transmitters** on every AHU filter (PDT-103 pre-filter, PDT-104 panel, PDT-105 bag, PDT-102 H13) and across the supply fan (PDT-106), wired to a small **sensor-hub board** with the second I²C mux. A **supply-air station** on the riser, just before the supply enters the clean room, carries TT-105 / MT-105 (temperature + RH), PDT-107 (duct static pressure) and PT-103 (particles after the AHU HEPA). **Heat-recovery air-pump unit** behind it with the non-contact **Cu plate core** (Ra ≤ 0.8 µm), the exhaust-air coil and FAN-103. R32 compressor, receiver, accumulator, 4-way valve and EEV under the AHU. |
 | **Fresh air** | **Fresh-air compressor** (centrifugal, PWM speed) behind a wall louvre → header → **all of it through the air-pump unit's Cu core** → AHU intake. A slide-gated branch straight to the AHU is used only for the baseline test. |
 | **Supply** | AHU supply → boot → **riser** (FT-102 airflow) → through the partition → ceiling-void duct → **four H14 bag-in/bag-out terminals**: ceiling terminal 1, the **LAF hood** over the filler, and **ceiling terminals 2 + 3** above and just behind the operator. |
 | **Exhaust** | **Three low-level H14 BIBO exhaust terminals**: two in the partition and one low on the right wall, right behind the operator → collector → **PT-102** (particles) → **DV-101** → the air-pump unit's Cu core and evaporator → FAN-103 → **common roof stack**. If PT-102 sees contamination: DV-101 → **outer BIBO HEPA** → FAN-103B → the same stack. Nothing returns to the AHU, and nothing is discharged next to the fresh-air intake. |
 | **Clean room** (x > 0) | 492.5 × 490 × 395 mm net (V = 0.0953 m³). Human scale inside is about 1:7. It holds a **vial filling machine** along the right wall under its own LAF hood (infeed turntable, conveyor, 4-needle filling with product tank and peristaltic pump, stoppering, outfeed table, open RABS with glove ports, light tower). There is a **pass box** through the front wall beside the door, with interlocked inner and outer doors and a UV cycle, and a **gowned operator** working at the RABS gloves. An **air particle sensor (PT-101)** on the back wall samples the room air and, through a sample tube, an isokinetic probe beside the filling needles. Also a staging bench, LED luminaire, room T + RH, room ΔP and a hinged access door. The filler and the pass box are stand-alone equipment, not wired to the rig PCB. |
-| **Controls** | Main controller PCB (ESP32-S3, 3 × ACS712 current sensors, MOSFET drivers, I²C mux) on the back wall. Every device is reached by a **flat FR4 PCB strip** with copper tracks. **HMI-101**, a 7-inch touch screen, sits on the front face. A 24 V DC supply powers the rig. |
+| **Controls** | Main controller PCB (ESP32-S3, 3 × ACS712 current sensors, MOSFET drivers, I²C mux 1) on the back wall; the AHU sensor-hub board (I²C mux 2) sits on the AHU casing. Every device is reached by a **flat FR4 PCB strip** with copper tracks. **HMI-101**, a 7-inch touch screen, sits on the front face. A 24 V DC supply powers the rig. |
 
 ![Plant room: the AHU and the parallel heat-recovery air-pump unit](docs/img/rig-plant-room.jpg)
 
@@ -54,21 +54,27 @@ The rig is designed for **hazardous material**:
 
 | Tag | Measures / drives | Device | PCB channel |
 |---|---|---|---|
-| TT-101 / MT-101 | Fresh-air temperature + humidity | SHT31 on the header | I²C mux ch0, 0x44 |
+| TT-101 / MT-101 | Fresh-air temperature + humidity | SHT31 on the header | I²C mux 1 ch0, 0x44 |
 | FT-101 | Fresh-air flow (for **fresh-air fan speed control**) | Omron D6F-W04A1 | ADC1_CH0 · GPIO1 |
 | TT-109 | **Fresh air off the Cu core** (shows the non-contact pre-cooling) | DS18B20 at the AHU inlet | 1-Wire A · GPIO15 |
 | TT-103 | **Air after pre-heat** | DS18B20 | 1-Wire A · GPIO15 |
 | TT-104 | Air off the cooling coil | DS18B20 | 1-Wire A · GPIO15 |
-| TT-105 / MT-105 | **Final supply-air temperature + humidity** | SHT31 after the HEPA | I²C mux ch1, 0x44 |
+| TT-105 / MT-105 | **Supply-air temperature + humidity** at the supply-air station, just before the clean room | SHT31 on the riser | I²C mux 1 ch1, 0x44 |
 | FT-102 | **Final supply airflow** → ACH | Omron D6F-W04A1 in the riser | ADC1_CH1 · GPIO2 |
-| PDT-101 | **Clean-room pressure** | Sensirion SDP810-125Pa | I²C mux ch2, 0x25 |
-| PDT-102 | HEPA ΔP | Sensirion SDP810-500Pa | I²C mux ch3, 0x25 |
-| TT-106 / MT-106 | Clean-room temperature + **humidity** | SHT31 | I²C mux ch4, 0x44 |
-| PT-101 | **Airborne particles** ≥0.5 µm and ≥5.0 µm: room air and the Grade A fill point | Laser particle counter, 2-port sampling manifold, isokinetic probe at the needles | I²C mux ch5, 0x69 |
+| PDT-101 | **Clean-room pressure** | Sensirion SDP810-125Pa | I²C mux 1 ch2, 0x25 |
+| PDT-102 | **AHU H13 HEPA ΔP** (A09 above 450 Pa) | Sensirion SDP810-500Pa | I²C mux 1 ch3, 0x25 |
+| PDT-103 | **AHU pre-filter ΔP** (A15 above 150 Pa) | Sensirion SDP810-500Pa | I²C mux 2 ch0, 0x25 |
+| PDT-104 | **AHU panel filter ΔP** (A16 above 150 Pa) | Sensirion SDP810-500Pa | I²C mux 2 ch1, 0x25 |
+| PDT-105 | **AHU bag filter ΔP** (A17 above 250 Pa) | Sensirion SDP810-500Pa | I²C mux 2 ch2, 0x25 |
+| PDT-106 | **Supply-fan pressure rise** (fan proving, A18) | All Sensors DLHR-L10D | I²C mux 2 ch3, 0x29 |
+| PDT-107 | **Supply-duct static pressure** at the supply-air station | Sensirion SDP810-500Pa | I²C mux 2 ch4, 0x25 |
+| PT-103 | **Supply-air particles** ≥0.5 µm after the AHU HEPA (A19 above 3 520 /m³) | SPS30 at the supply-air station, isokinetic probe in the riser (indicative) | I²C mux 2 ch5, 0x69 |
+| TT-106 / MT-106 | Clean-room temperature + **humidity** | SHT31 | I²C mux 1 ch4, 0x44 |
+| PT-101 | **Airborne particles** ≥0.5 µm and ≥5.0 µm: room air and the Grade A fill point | Laser particle counter, 2-port sampling manifold, isokinetic probe at the needles | I²C mux 1 ch5–6, 0x69 |
 | TT-107 | Exhaust air to the air pump | DS18B20 on the exhaust main | 1-Wire B · GPIO16 |
-| PT-102 | **Exhaust particles** ≥0.5 µm before DV-101 | SPS30 on the exhaust main (indicative) | I²C mux ch7, 0x69 |
+| PT-102 | **Exhaust particles** ≥0.5 µm before DV-101 | SPS30 on the exhaust main (indicative) | I²C mux 1 ch7, 0x69 |
 | TT-108 | Exhaust after the air-pump coil | DS18B20 | 1-Wire B · GPIO16 |
-| CT-101 / 102 / 103 | **Current**: compressor / fans / reheat + humidifier | ACS712-05B on the PCB | ADC1_CH3-5 · GPIO4-6 |
+| CT-101 / 102 / 103 | **Current**: compressor / fans / PTC reheat | ACS712-05B on the PCB | ADC1_CH3-5 · GPIO4-6 |
 | VT-101 | DC bus voltage | 100 k / 10 k divider | ADC1_CH6 · GPIO7 |
 | FAN-101 | Fresh-air compressor speed | 24 V BLDC blower | PWM GPIO38, tach GPIO10 |
 | FAN-102 | Supply fan speed | 24 V EC fan | PWM GPIO39, tach GPIO11 |
@@ -76,7 +82,6 @@ The rig is designed for **hazardous material**:
 | DV-101 | **Exhaust diverter**: air pump ⇄ outer BIBO HEPA (spring return, fail-safe to the HEPA) | 24 V spring-return actuator + SPDT end switch | MOSFET GPIO21 |
 | CMP-101 / RV-101 / EEV-101 | Air-pump compressor, reversing valve, expansion valve | BLDC driver, relay, stepper | GPIO41 / GPIO42 / GPIO13-14 |
 | HTR-101 | Reheat PTC element | 24 V PTC | MOSFET PWM GPIO47 |
-| HUM-101 | Steam humidifier | 24 V steam generator | MOSFET PWM GPIO48 |
 | HMI-101 | Touch screen | 7-inch HMI display | UART TX17 / RX18 |
 
 ## Control loops (running on the measured values)
@@ -88,11 +93,13 @@ The rig is designed for **hazardous material**:
 | L3 | PT-102 → DV-101 | **Contaminated-exhaust diverter** (2-position): above 1 000 /m³ for 5 s → exhaust to the outer HEPA (alarm A06); back to the air pump after 60 s below 300 /m³ |
 | L4 | TT-103 (winter) / TT-104 (summer) → CMP-101 | **Coil control**: pre-heat coil as the air-pump condenser in winter, cooling coil as its evaporator in summer |
 | L5 | TT-105 → HTR-101 | Final supply temperature: desuperheater reheat first (free in summer), then the PTC trim |
-| L6 | MT-106 → HUM-101 / coil reset | Clean-room humidity: steam in winter, a lower coil set point in summer |
+| L6 | MT-106 → cooling-coil set point (summer) | **Room RH limit**: in summer a lower coil set point dehumidifies while MT-106 is above the limit (A04 if it still cannot hold it). There is no humidifier, so in winter the room RH floats (about 17 % with −2 °C outdoor air) |
 | L7 | PDT-101 → FAN-103 / 103B | Keeps the clean room at +15 Pa |
 | L8 | TT-106 → supply set point of L5 (and the coil set point) | **Clean-room temperature** (cascade, the default): set the room temperature you want and L8 moves the supply set point (winter 12–35 °C, summer 10–26 °C) to hold it. *Fixed supply* switches it off and L5 holds the supply set point you enter |
 
 Each loop can be switched to **Manual** on the HMI's *Control loops* screen. A lost interlock (exhaust diverted to the outer HEPA, or no airflow proven) stops the compressor at once, even inside its 120 s minimum run time.
+
+The AHU is watched by its own alarms: **A15, A16, A17 and A09** when the pre-filter, panel, bag or H13 filter passes its final ΔP (150 / 150 / 250 / 450 Pa), **A18** when FAN-102 runs but PDT-106 shows almost no pressure rise (fan or impeller fault), and **A19** when PT-103 counts more than 3 520 /m³ after the AHU HEPA (HEPA leak or bypass).
 
 ![HMI control loops and the 3D screen](docs/img/rig-hmi-loops.jpg)
 
@@ -103,7 +110,7 @@ Each loop can be switched to **Manual** on the HMI's *Control loops* screen. A l
 - **CO₂** = electrical energy × grid emission factor. The default is 0.50 kg CO₂/kWh and it is editable. The HMI shows grams per hour, the cumulative total, the yearly figure for the rig, and an indicative scale-up to a 5 000 m³/h AHU.
 - **ACH** = final supply airflow ÷ clean-room **volume** = FT-102 (m³/h) ÷ 0.0953 m³. At the default 6 m³/h that is **62.9 /h**, which is in the ISO 7 range. ACH is a rate per hour, so it must divide by volume. Dividing by floor area would give a speed in m/h, not air changes.
 
-Typical results at the default settings, after 30 simulated minutes: about **50 % less power in winter** and **34 % in summer** than the baseline at the same 100 % fresh air. ACH, room pressure and room RH all hold their set points, with no active alarms.
+Typical results at the design points, after 2 simulated hours with clean filters ([calculations §10](build-pack/07-engineering-calculations.md)): about **70 % less power in winter** (13.6 W against 45.9 W) and **29 % in summer** (36.8 W against 51.6 W) than the baseline twin at the same 100 % fresh air. In summer the twin reads about 3 W high: a real A/B run of the baseline test gives 48.2 W, a **24 %** saving. ACH and room pressure hold their set points, the summer room RH stays under its limit, and the winter room RH floats at about 17 %, with no active alarms.
 
 ![Summer, air coloured by temperature, energy screen](docs/img/rig-summer-temperature.jpg)
 
@@ -171,12 +178,13 @@ At the defaults, the room reads about 121 000 /m³ (Grade B in operation) and th
 
 - **Drag** to orbit, **scroll/pinch** to zoom, **shift-drag** to pan. Views: Iso / Front / Top / Plant room / Clean room / HMI. **Click the 3D screen** to open the HMI.
 - **Air colour**: *By stream* (fresh blue, exhaust orange, supply teal) or *By temperature*, a cold → 21 °C → hot scale driven by the live air states.
-- **Every design value is editable**: airflow, the Cu core effectiveness, the PT-102 trip and reset levels, room RH and pressure, heat gain, particles shed in the room, outdoor °C/RH, the **room temperature set point**, coil and supply set points, lab temperature, envelope UA, bus voltage, grid factor, baseline COP and hours per year. *Temperature control* chooses **Room set point** (L8) or **Fixed supply**.
+- **Every design value is editable**: airflow, the Cu core effectiveness, the PT-102 trip and reset levels, the room RH limit (summer) and pressure, the **filter loading** (0–150 %: every AHU filter from clean to its final ΔP and beyond, with the fan speed and power that follow), heat gain, particles shed in the room, outdoor °C/RH, the **room temperature set point**, coil and supply set points, lab temperature, envelope UA, bus voltage, grid factor, baseline COP and hours per year. *Temperature control* chooses **Room set point** (L8) or **Fixed supply**.
 - **Inputs & set points** (HMI tab next to Overview): every input and set point in one table, winter and summer side by side, with the unit, the allowed range and the live reading next to each, plus the mode switches, hazard tests and simulation speed. It follows the side panel both ways. *Copy all inputs* pastes into Excel or Word; *Inputs → CSV* saves a file.
-- **Hazard tests**: *Powder release at the filler* (60 s) and *Exhaust HEPA leak* show PT-102 tripping DV-101 and the exhaust going through the outer HEPA.
+- **Hazard tests**: *Powder release at the filler* (60 s) and *Exhaust HEPA leak* show PT-102 tripping DV-101 and the exhaust going through the outer HEPA. *AHU HEPA leak* lets 0.5 % of the supply past the H13: PT-103 at the supply-air station climbs above 3 520 /m³ and raises A19.
+- **Supply fan on its curve**: FAN-102 works against the supply path's pressure drop (filters, coils, H14 terminals, ducts), so as the filters load its speed, pressure rise (PDT-106) and power go up. All of its power ends up as heat in the supply air (2.2 K clean, more when loaded); the controller learns that fan heat and aims the coil that much lower.
 - **HMI screens**: Overview mimic, **Inputs & set points**, Sensors (live, with device and PCB channel), Control loops (auto/manual), Energy & CO₂, **Containment**, Trends, Alarms and **Data log**. The HMI head has *Copy values* (paste any screen into Excel or Word), *Save PNG* (any screen as an image) and *Full screen* (Esc to leave; the hidden 3D view is not drawn meanwhile).
-- **Trends**: 17 graphs against simulated time (one sample every 2 s, the last 12 h kept; window 5 min, 15 min, 1 h, 4 h or 12 h): supply and room temperature with their set points, the fresh-air path, the exhaust side, humidity, electrical power vs. the baseline twin, saving %, heat moved by the Cu core, air-pump COP/EER, energy, CO₂, airflows, ACH, room pressure, room and fill-point particles (with the Annex 1 Grade B and A limits), PT-102 with its trip and reset levels, and every actuator output. Dashed lines are set points and limits and follow the values you enter; the legends show the live values. *Freeze* holds the graphs still while the rig keeps running, each graph has *PNG* and *enlarge*, and *All graphs → PNG* / *Graph data → CSV* export the window. The plotted values were checked against the model data: every line reads back within 1 pixel.
-- **Data log**: records 50 columns (every sensor, actuator, set point and KPI) in simulated time, every 0.1 s to 1 h (quick buttons 1 s … 5 min), with an optional *stop after* duration. *Download log (PDF)* makes a report with the project logo, your title, name, supervisor, institution and notes, the key results, the set points, min / mean / max of every quantity, the graphs drawn from the logged rows and the logged values in tables; *Download snapshot (PDF)* gives every reading at that moment, the alarms and the graphs. The same data is available as CSV for Excel, MATLAB or Python. The reports say on every page that the data is simulated, not measured.
+- **Trends**: 20 graphs against simulated time (one sample every 2 s, the last 12 h kept; window 5 min, 15 min, 1 h, 4 h or 12 h): supply and room temperature with their set points, the fresh-air path, the exhaust side, humidity, electrical power vs. the baseline twin, saving %, heat moved by the Cu core, air-pump COP/EER, energy, CO₂, airflows, ACH, the AHU filter ΔPs (pre, panel, bag, H13) with their final values, the supply-fan rise and the duct static pressure, supply particles after the AHU HEPA (PT-103), room pressure, room and fill-point particles (with the Annex 1 Grade B and A limits), PT-102 with its trip and reset levels, and every actuator output. Dashed lines are set points and limits and follow the values you enter; the legends show the live values. *Freeze* holds the graphs still while the rig keeps running, each graph has *PNG* and *enlarge*, and *All graphs → PNG* / *Graph data → CSV* export the window. The plotted values were checked against the model data: every line reads back within 1 pixel.
+- **Data log**: records 56 columns (every sensor, actuator, set point and KPI) in simulated time, every 0.1 s to 1 h (quick buttons 1 s … 5 min), with an optional *stop after* duration. *Download log (PDF)* makes a report with the project logo, your title, name, supervisor, institution and notes, the key results, the set points, min / mean / max of every quantity, the graphs drawn from the logged rows and the logged values in tables; *Download snapshot (PDF)* gives every reading at that moment, the alarms and the graphs. The same data is available as CSV for Excel, MATLAB or Python. The reports say on every page that the data is simulated, not measured.
 - **Readings in 3D**: the *Readings* control at the bottom left of the 3D view switches the live sensor values between **Hide**, **Show** and **Large**. Large is meant for showing the rig to an audience or on a projector. Press **R** to cycle through them. Large also enlarges the zone badges.
 - **Air flow in ducts**: a glowing core inside every duct shows the air moving, with chevrons that travel downstream. Their speed follows that duct's live airflow, and their colour follows the air colour mode, by stream or by temperature. Switch it with *Duct air* Off/On at the bottom left of the 3D view, the **D** key or *Show → Air flow in ducts*. It is hidden automatically when a duct carries no air, for example the air-pump lane in the baseline test.
 - **PCB wiring**: the harness of flat FR4 strips from the main PCB to every sensor and actuator, with its moving signal pulses, starts **hidden** so every part of the rig stays in view for an audience. Show it with *Wiring* Off/On at the bottom left of the 3D view, the **W** key or *Show → PCB wiring*. Its label shows only while the wiring is shown. The CAD export always includes the harness.
@@ -192,10 +200,10 @@ At the defaults, the room reads about 121 000 /m³ (Grade B in operation) and th
 
 ## The CAD model (SolidWorks, AutoCAD)
 
-- [`cad/cleanroom-rig-assembly.step`](cad/cleanroom-rig-assembly.step) is the whole rig as an AP214 STEP file in **mm**. It has **9 sub-assemblies, 181 named parts (298 coloured bodies) and 1 445 solids**, and the overall size is 1057 × 626 × 561 mm (the height includes the HEPA-bypass roof stack; the depth includes collector C outside the back wall). It includes the PT-101 particle counter (probe, sample tube, PCB strip) and the R32 receiver, accumulator, filter-drier, sight glass and charging ports.
+- [`cad/cleanroom-rig-assembly.step`](cad/cleanroom-rig-assembly.step) is the whole rig as an AP214 STEP file in **mm**. It has **9 sub-assemblies, 201 named parts (328 coloured bodies) and 1 534 solids**, and the overall size is 1057 × 626 × 561 mm (the height includes the HEPA-bypass roof stack; the depth includes collector C outside the back wall). It includes the PT-101 particle counter (probe, sample tube, PCB strip), the AHU's ΔP transmitters with their impulse tubes and sensor-hub board, the supply-air station (TT/MT-105, PDT-107, PT-103) and the R32 receiver, accumulator, filter-drier, sight glass and charging ports.
 - [`cad/step/`](cad/step/) holds one STEP file per sub-assembly: enclosure, AHU, heat-recovery air-pump unit, fresh-air compressor, ductwork, clean room, exhaust safety (PT-102, DV-101, outer HEPA), controls and HMI, PCB wiring harness.
 - [`cad/plant-system-AHU-and-air-pump-in-parallel.step`](cad/plant-system-AHU-and-air-pump-in-parallel.step) is **the plant on its own**: the AHU and the heat-recovery air-pump unit working in parallel on one R32 circuit, with the fresh-air compressor, the exhaust safety train and the ducts that join them.
-- [`cad/parts/`](cad/parts/) has **one STEP file per part** (181), sorted by sub-assembly.
+- [`cad/parts/`](cad/parts/) has **one STEP file per part** (201), sorted by sub-assembly.
 - [`cad/dwg/`](cad/dwg/) has the **3D DWG files for AutoCAD** (AutoCAD 2018 format, mm, Z up): the whole rig, the plant system, every sub-assembly and every part. Each part is a block on its sub-assembly's layer, in its own colour. [`cad/dxf3d/`](cad/dxf3d/) has the same set as 3D DXF.
 - [`cad/dxf/`](cad/dxf/) has the **2D drawings as DXF** (layers VISIBLE, HIDDEN, TEXT, BORDER; mm; first-angle front / top / right-side views): the whole rig, each sub-assembly, every part, and the flat cutting profiles of the 9 acrylic panels. [`cad/drawings/rig-2D-views.pdf`](cad/drawings/rig-2D-views.pdf) collects the assembly and sub-assembly sheets.
 - [`cad/BOM.csv`](cad/BOM.csv) lists every part with its size and material.

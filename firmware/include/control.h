@@ -40,7 +40,7 @@ enum class Season : uint8_t { Winter = 0, Summer = 1 };
 struct SeasonSP { float coil, sup, room; };   // coil, supply and room temperature set points, °C
 struct Setpoints {
   float flow = 6.0f;          // supply airflow, m³/h (100 % fresh air, once through)
-  float rh = 45.0f;           // room RH, %
+  float rh = 45.0f;           // clean-room RH limit, % (L6 dehumidifies above it in summer; winter RH floats)
   float dp = 15.0f;           // room pressure, Pa
   float pxTrip = 1000.0f;     // PT-102 exhaust particles ≥0.5 µm that throw DV-101 to the outer HEPA, /m³
   float pxReset = 300.0f;     // … and the level it must stay below for 60 s before it goes back to the air pump
@@ -50,28 +50,31 @@ struct Setpoints {
   float ef = 0.50f;           // grid emission factor, kg CO₂/kWh
   float copBase = 2.8f;       // baseline chiller COP
   float ctrlW = 3.5f;         // controller + HMI not on a CT channel, W
-  float humRatedW = 33.75f;   // humidifier heater at 100 %, W (45 g/h × 0.75 Wh/g)
 };
 
 // measured values in engineering units; NaN = sensor missing or faulty
 struct Measured {
   float TT101 = NAN, MT101 = NAN, FT101 = NAN, TT109 = NAN, TT103 = NAN, TT104 = NAN, TT105 = NAN, MT105 = NAN;
   float FT102 = NAN, PDT101 = NAN, PDT102 = NAN, TT106 = NAN, MT106 = NAN, TT107 = NAN, TT108 = NAN;
+  float PDT103 = NAN, PDT104 = NAN, PDT105 = NAN;                   // AHU pre-, panel and bag filter ΔP, Pa (monitoring)
+  float PDT106 = NAN, PDT107 = NAN;                                 // FAN-102 pressure rise (fan proving), supply duct before the room, Pa
   float CT101 = NAN, CT102 = NAN, CT103 = NAN, VT101 = NAN;
   float PT101 = NAN, PT101R5 = NAN, PT101A = NAN, PT101A5 = NAN;   // particles /m³ (≥0.5, ≥5 µm)
   float PT102 = NAN;                                                // exhaust particles ≥0.5 µm before DV-101, /m³
+  float PT103 = NAN;                                                // supply-air particles ≥0.5 µm after the AHU HEPA, /m³ (indicative)
   float rpm101 = NAN, rpm102 = NAN, rpm103 = NAN;
 };
 
 // actuator commands, 0…1 (after slew limits and interlocks)
 // dv: DV-101 exhaust diverter, 0 = to the air pump (actuator energised), 1 = to the outer BIBO HEPA (spring return)
+// rh: HTR-101 PTC reheat
 struct Outputs {
-  float fa = 0, sf = 0, ef = 0, dv = 1, cmp = 0, rh = 0, hum = 0;
+  float fa = 0, sf = 0, ef = 0, dv = 1, cmp = 0, rh = 0;
   bool rvCooling = false;     // 4-way valve energised = cooling mode
   int eevSteps = 0;           // EEV target position
 };
 
-enum AlarmId { A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, A14, ALARM_COUNT };
+enum AlarmId { A01, A02, A03, A04, A05, A06, A07, A08, A09, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, ALARM_COUNT };
 struct AlarmDef { const char* id; const char* text; float delay; bool serious; };
 extern const AlarmDef ALARMS[ALARM_COUNT];
 
@@ -95,6 +98,7 @@ class Controller {
   float alarmT[ALARM_COUNT] = {};
   bool frost = false;
   bool diverted = true;       // DV-101 on the HEPA bypass (starts there until the exhaust is proven clean)
+  float fh = 0;               // learnt fan heat, K: FAN-102 (after the coils) warms the air between the coil sensor and TT-105
 
   Controller();
   void setSeason(Season s);                 // sequenced: compressor off, wait, then switch the valve

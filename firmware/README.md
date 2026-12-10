@@ -6,8 +6,8 @@ Firmware for the clean-room heat-recovery air-pump rig. It runs the same eight l
 |---|---|
 | `include/config.h` | Every pin, PWM setting and calibration constant (the D6F table, ACS712 scaling, 1-Wire ROM codes) |
 | `include/control.h`, `src/control.cpp` | The controller: psychrometrics, PI loops, sequencing, compressor protection, alarms, the baseline twin, energy and CO₂. **Plain C++, no Arduino**, so it is unit-tested on a PC |
-| `src/sensors.*` | SHT31, SDP810 and SPS30 behind the TCA9548A mux (raw I²C with CRC checks); DS18B20 (1-Wire); D6F flow, ACS712 current and bus voltage (ADC); fan tachometers |
-| `src/actuators.*` | Fan PWM (25 kHz), damper servo (50 Hz), compressor speed (0–5 V via RC + LM358), 4-way valve, EEV stepper (DRV8825), PTC heater and humidifier PWM |
+| `src/sensors.*` | SHT31, SDP810, DLHR-L10D and SPS30 behind two TCA9548A muxes: mux 1 (0x70) on the main PCB and mux 2 (0x71) on the AHU sensor-hub board, with only one channel of the two open at a time (raw I²C with CRC checks); DS18B20 (1-Wire); D6F flow, ACS712 current and bus voltage (ADC); fan tachometers |
+| `src/actuators.*` | Fan PWM (25 kHz), damper servo (50 Hz), compressor speed (0–5 V via RC + LM358), 4-way valve, EEV stepper (DRV8825), PTC heater PWM |
 | `src/comms.*` | 1 Hz JSON telemetry on USB, text commands (USB and HMI), Nextion-style HMI updates, settings in flash (NVS) |
 | `src/main.cpp` | Scheduler: 100 ms control step on core 1, sensor task on core 0 |
 | `test/` | Host unit tests and a syntax check against Arduino stand-ins |
@@ -28,7 +28,7 @@ The libraries (OneWire, DallasTemperature) are fetched automatically from `platf
 
 ## First power-up
 
-1. With the 24 V loads disconnected, flash and open the monitor. At boot it prints a **SCAN**: every 1-Wire ROM code and the I²C devices on each mux channel. Expected: ch0, ch1 and ch4 → `0x44`; ch2 and ch3 → `0x25`; ch5, ch6 and ch7 → `0x69`; 3 probes on bus A and 2 on bus B.
+1. With the 24 V loads disconnected, flash and open the monitor. At boot it prints a **SCAN**: every 1-Wire ROM code and the I²C devices on each channel of both muxes. Expected on mux 1 (0x70): ch0, ch1 and ch4 → `0x44`; ch2 and ch3 → `0x25`; ch5, ch6 and ch7 → `0x69`. On mux 2 (0x71, the AHU sensor hub): ch0, ch1, ch2 and ch4 → `0x25`; ch3 → `0x29`; ch5 → `0x69`; ch6 and ch7 empty. 3 probes on bus A and 2 on bus B.
 2. Paste the ROM codes into `config.h` (`ROM_TT109`, `ROM_TT103` … `ROM_TT108`), so each probe keeps its tag whatever the bus order.
 3. Send `RUN off` and then `ZERO` with all loads off, to store the current-sensor zeros. They are also taken automatically at boot.
 4. Calibrate FT-101 and FT-102 (see `build-pack/08-build-and-commissioning.md` §5). Edit `D6F_V`/`D6F_MS` and `FT10x_KP`, then reflash.
@@ -40,7 +40,7 @@ Send commands on USB, or from the HMI. One command per line, not case-sensitive:
 
 | Command | Effect |
 |---|---|
-| `SET flow 6.0` | supply airflow set point, m³/h, 100 % fresh air (also `rh` %, `dp` Pa, `ef` kg CO₂/kWh, `cop` baseline COP) |
+| `SET flow 6.0` | supply airflow set point, m³/h, 100 % fresh air (also `rh` % clean-room RH limit, `dp` Pa, `ef` kg CO₂/kWh, `cop` baseline COP) |
 | `SET trip 1000` / `SET reset 300` | PT-102 exhaust particle levels (/m³) that throw DV-101 to the outer HEPA / let it return |
 | `SET coil 21` / `SET sup 22` / `SET room 21` | temperature set points of the active season, °C: coil, fixed supply, clean room |
 | `TCTL room` / `TCTL supply` | temperature control: **room set point** (L8 cascade moves the supply set point to hold TT-106, the default) or a **fixed supply** set point |
@@ -61,23 +61,25 @@ There is one JSON object per line. `build-pack/09-live-monitor.html` reads it wi
 
 ```json
 {"t":812.0,"mode":"winter","on":1,"rec":1,
- "s":{"TT101":-1.95,"MT101":79.8,"FT101":6.01,"TT109":12.2, … ,"PT101":121000,"PT101A":1580,"PT102":6,"RPM102":3120},
- "u":{"fa":0.247,"sf":0.333,"ef":0.209,"dv":0.00,"cmp":0.300,"rh":0.051,"hum":0.640,"eev":200,"rv":0},
- "k":{"ach":62.9,"f":1.00,"P":22.8,"Pb":41.1,"sav":0.445,"co2h":11.4,"co2hb":20.6,"coilSP":21.0,"supSP":22.0,"Ewh":5.1,"Ewhb":9.2,"co2g":2.6,"co2gb":4.6,"room":"B","fill":"A"},
- "man":[0,0,0,0,0,0,0],"al":[]}
+ "s":{"TT101":-1.95,"MT101":79.8,"FT101":6.01,"TT109":12.2, … ,"PDT102":145.2,"PDT103":40.1,"PDT104":39.8,"PDT105":80.3,"PDT106":485.0,"PDT107":145.6, … ,"PT101":121000,"PT101A":1580,"PT102":6,"PT103":320,"RPM102":3120},
+ "u":{"fa":0.247,"sf":0.620,"ef":0.209,"dv":0.00,"cmp":0.300,"rh":0.051,"eev":200,"rv":0},
+ "k":{"ach":62.9,"f":1.00,"P":13.6,"Pb":45.9,"sav":0.704,"co2h":6.8,"co2hb":23.0,"coilSP":19.5,"supSP":22.0,"Ewh":3.1,"Ewhb":10.4,"co2g":1.6,"co2gb":5.2,"room":"B","fill":"A"},
+ "man":[0,0,0,0,0,0,0,0],"al":[]}
 ```
 
 A missing or faulty sensor is sent as `null`. The loops that need it hold their last output, and alarm A13 is raised.
 
 ## HMI-101 (7" serial HMI)
 
-The firmware writes Nextion-style updates (`name.txt="value"` + `FF FF FF`) every 500 ms to the text components `tt101 mt101 ft101 tt109 tt103 tt104 tt105 mt105 ft102 pdt101 pdt102 tt106 mt106 tt107 tt108 pt101 pt101a pt102 ach pw pwb sav co2 ewh mode grade dv101 alarms`. On the HMI, set-point buttons send the text commands above, e.g. `prints "SET flow 6.0\r\n",0`. Any 115200-baud serial HMI that understands this format will work.
+The firmware writes Nextion-style updates (`name.txt="value"` + `FF FF FF`) every 500 ms to the text components `tt101 mt101 ft101 tt109 tt103 tt104 tt105 mt105 ft102 pdt101 pdt102 tt106 mt106 tt107 tt108 pdt103 pdt104 pdt105 pdt106 pdt107 pt101 pt101a pt102 pt103 ach pw pwb sav co2 ewh mode grade dv101 alarms`. On the HMI, set-point buttons send the text commands above, e.g. `prints "SET flow 6.0\r\n",0`. Any 115200-baud serial HMI that understands this format will work.
 
 ## Safety built into the firmware
 
-- The compressor, PTC and humidifier run only with **proven airflow** (FT-102 > 25 % of set point). The PTC and humidifier also need FAN-102's tach > 300 rpm.
+- The compressor and PTC run only with **proven airflow** (FT-102 > 25 % of set point). The PTC also needs FAN-102's tach > 300 rpm.
 - Compressor: minimum off time 180 s, minimum run 120 s, 10 %/s ramp, frost pull-back (TT-108 < −3 °C). Season changes are sequenced.
-- The humidifier is blocked when the supply RH (MT-105) is above 85 %.
+- There is **no humidifier**. In winter the room RH floats (about 16–20 % with −2 °C outdoor air); in summer L6 lowers the cooling-coil set point while MT-106 is above the RH limit, and A04 is raised if it still cannot hold it.
+- **AHU filters and supply fan:** A15, A16, A17 and A09 warn when the pre-filter, panel, bag or H13 filter ΔP passes its final value (150 / 150 / 250 / 450 Pa). A18 (serious) is raised when FAN-102 runs at ≥ 15 % but PDT-106 shows less than 30 % of the clean design rise (impeller or fan fault), A19 (serious) when PT-103 after the AHU H13 reads above 3 520 /m³ (HEPA leak or bypass). These are alarms only: they do not stop the plant.
+- **Fan heat:** FAN-102 warms the air after the coils (2–6 K as the filters load). The controller learns it from TT-105 while the PTC is off and aims the coil that much lower, so the supply still holds its set point.
 - **Contaminated exhaust (L3):** PT-102 above the trip level for 5 s throws DV-101 to the outer BIBO HEPA (alarm A06); it returns to the air pump only after 60 s below the reset level. A missing PT-102 reading counts as contaminated. DV-101 is spring return, so RUN off, a reset or a power cut leaves the exhaust on the HEPA. The compressor is locked out while the exhaust is diverted, in both seasons: its exhaust-side coil (evaporator in winter, condenser in summer) has no air.
 - Hardware protection still needed: a 130 °C thermal fuse on the PTC, a fuse per channel, and the compressor driver's own over-current protection (see the wiring diagram).
 
@@ -89,4 +91,4 @@ g++ -std=c++17 -O1 -Wall -Iinclude test/test_control.cpp src/control.cpp -o /tmp
 ./test/check_syntax.sh      # every source file against minimal Arduino-ESP32 stand-ins
 ```
 
-The unit tests close every loop around a small plant model. They check that the loops settle, the interlocks hold, the compressor minimum off and run times are kept while it cycles, season changes are sequenced, the alarms fire, manual mode is bumpless, and energy and CO₂ add up. They also check that the L8 room cascade brings TT-106 to its set point, that summer pre-cooling through the Cu core works, and that a lost interlock (exhaust diverted, no airflow) stops the compressor at once, even inside its 120 s minimum run time. Expected output: `38 checks, 0 failed`.
+The unit tests close every loop around a small plant model. They check that the loops settle, the interlocks hold, the compressor minimum off and run times are kept while it cycles, season changes are sequenced, the alarms fire, manual mode is bumpless, and energy and CO₂ add up. They also check that the L8 room cascade brings TT-106 to its set point, that summer pre-cooling through the Cu core works, and that a lost interlock (exhaust diverted, no airflow) stops the compressor at once, even inside its 120 s minimum run time. They also check the fan-heat compensation with clean and loaded filters, A04 (high only), A09 and A15–A19 with their delays and severities, and the two-mux channel selection (the other mux closed first). Expected output: `66 checks, 0 failed`.

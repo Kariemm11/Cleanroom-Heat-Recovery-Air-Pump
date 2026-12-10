@@ -6,29 +6,44 @@
 namespace cfg {
 
 // ---------------------------------------------------------------- buses
-constexpr int PIN_SDA = 8, PIN_SCL = 9;            // I²C to the TCA9548A mux (0x70), 100 kHz
-constexpr uint8_t TCA_ADDR = 0x70;
+constexpr int PIN_SDA = 8, PIN_SCL = 9;            // I²C to the two TCA9548A muxes (0x70, 0x71), 100 kHz
+constexpr uint8_t TCA1_ADDR = 0x70;                // mux 1, on the controller PCB
+constexpr uint8_t TCA2_ADDR = 0x71;                // mux 2, on the sensor hub board at the AHU (same bus)
 constexpr int PIN_OW_A = 15;                       // 1-Wire A: TT-109, TT-103, TT-104 (4.7 k pull-up to 3.3 V)
 constexpr int PIN_OW_B = 16;                       // 1-Wire B: TT-107, TT-108
 constexpr int PIN_HMI_TX = 17, PIN_HMI_RX = 18;    // UART1 to HMI-101 (7" serial HMI), 115200 8N1
 
-// I²C mux channels (every channel has its own SDA/SCL pair on the PCB)
+// I²C mux channels 0…7 = mux 1 ch0…ch7 (every channel has its own SDA/SCL pair on the PCB)
 constexpr uint8_t MUX_SHT_FRESH = 0;   // TT-101 / MT-101  SHT31 0x44
-constexpr uint8_t MUX_SHT_SUPPLY = 1;  // TT-105 / MT-105  SHT31 0x44
+constexpr uint8_t MUX_SHT_SUPPLY = 1;  // TT-105 / MT-105  SHT31 0x44 (supply-air station on the riser, just before the clean room)
 constexpr uint8_t MUX_SDP_ROOM = 2;    // PDT-101          SDP810-125Pa 0x25
-constexpr uint8_t MUX_SDP_HEPA = 3;    // PDT-102          SDP810-500Pa 0x25
+constexpr uint8_t MUX_SDP_HEPA = 3;    // PDT-102          SDP810-500Pa 0x25 (AHU H13 HEPA final filter)
 constexpr uint8_t MUX_SHT_ROOM = 4;    // TT-106 / MT-106  SHT31 0x44
 constexpr uint8_t MUX_SPS_ROOM = 5;    // PT-101  room     SPS30 0x69
 constexpr uint8_t MUX_SPS_FILL = 6;    // PT-101A fill pt  SPS30 0x69
 constexpr uint8_t MUX_SPS_EXH = 7;     // PT-102 exhaust   SPS30 0x69 (on the exhaust main, before DV-101)
-constexpr uint8_t SHT31_ADDR = 0x44, SDP810_ADDR = 0x25, SPS30_ADDR = 0x69;
+// I²C mux channels 8…15 = mux 2 ch0…ch7 (AHU sensor hub; ΔP transmitters on impulse tubes to the taps)
+constexpr uint8_t MUX_SDP_PRE = 8;     // PDT-103 AHU outdoor-air pre-filter     SDP810-500Pa 0x25
+constexpr uint8_t MUX_SDP_PANEL = 9;   // PDT-104 AHU panel filter               SDP810-500Pa 0x25
+constexpr uint8_t MUX_SDP_BAG = 10;    // PDT-105 AHU bag filter                 SDP810-500Pa 0x25
+constexpr uint8_t MUX_DLHR_FAN = 11;   // PDT-106 FAN-102 rise (outlet − inlet)  DLHR-L10D 0x29 (fan proving)
+constexpr uint8_t MUX_SDP_DUCT = 12;   // PDT-107 supply duct before the room    SDP810-500Pa 0x25 (supply-air station)
+constexpr uint8_t MUX_SPS_SUPPLY = 13; // PT-103  supply air after the AHU HEPA  SPS30 0x69 (supply-air station, indicative)
+                                       // 14, 15 (mux 2 ch6, ch7): spare
+constexpr uint8_t MUX_CHANNELS = 16;
+constexpr uint8_t SHT31_ADDR = 0x44, SDP810_ADDR = 0x25, SPS30_ADDR = 0x69, DLHR_ADDR = 0x29;
+// channel → mux: muxSelect() writes 0x00 to the other mux first, then the channel bit to this one, so only one
+// channel of the two muxes is ever open (both carry SDP810s at 0x25 and SPS30s at 0x69)
+constexpr uint8_t muxAddr(uint8_t ch) { return ch < 8 ? TCA1_ADDR : TCA2_ADDR; }
+constexpr uint8_t muxOther(uint8_t ch) { return ch < 8 ? TCA2_ADDR : TCA1_ADDR; }
+constexpr uint8_t muxBit(uint8_t ch) { return (uint8_t)(1u << (ch & 7)); }
 
 // ---------------------------------------------------------------- analogue inputs (ADC1)
 constexpr int PIN_FT101 = 1;    // D6F-W04A1 fresh-air header (0.5–2.5 V)
 constexpr int PIN_FT102 = 2;    // D6F-W04A1 supply riser
 constexpr int PIN_CT101 = 4;    // ACS712-05B compressor (through 10 k / 20 k divider)
 constexpr int PIN_CT102 = 5;    // ACS712-05B fans
-constexpr int PIN_CT103 = 6;    // ACS712-05B PTC + humidifier
+constexpr int PIN_CT103 = 6;    // ACS712-05B HTR-101 PTC reheat only ("Current: reheat (PTC)")
 constexpr int PIN_VT101 = 7;    // 24 V bus through 100 k / 10 k
 
 // ---------------------------------------------------------------- outputs
@@ -41,7 +56,7 @@ constexpr int PIN_CMP101 = 41;                             // compressor speed: 
 constexpr int PIN_RV101 = 42;                              // 4-way valve coil MOSFET (high = cooling)
 constexpr int PIN_EEV_STEP = 13, PIN_EEV_DIR = 14;         // DRV8825 (EN tied low, SLEEP/RESET high)
 constexpr int PIN_HTR101 = 47;                             // PTC reheat MOSFET
-constexpr int PIN_HUM101 = 48;                             // steam humidifier heater MOSFET
+// GPIO48: spare (not driven; its LEDC channel 6 is free too)
 // Note: on ESP32-S3-DevKitC-1 v1.1 the on-board RGB LED is on GPIO38; it will flicker with FAN-101's PWM. Harmless.
 
 // PWM settings
@@ -50,7 +65,7 @@ constexpr uint8_t FAN_PWM_BITS = 10;
 constexpr bool FAN_PWM_INVERTED = true;  // the PCB drives the fans' PWM inputs through open-drain N-MOSFETs
 constexpr uint32_t CMP_PWM_HZ = 20000;
 constexpr uint8_t CMP_PWM_BITS = 10;
-constexpr uint32_t HEAT_PWM_HZ = 1000;   // PTC and humidifier heater
+constexpr uint32_t HEAT_PWM_HZ = 1000;   // HTR-101 PTC reheat
 constexpr uint8_t HEAT_PWM_BITS = 10;
 constexpr float CMP_MIN_U = 0.30f;       // compressor driver minimum speed (below this the compressor is off)
 
@@ -80,9 +95,14 @@ constexpr uint8_t ROM_TT107[8] = {0}, ROM_TT108[8] = {0};
 // SPS30 conversion: ≥5 µm share of the 4–10 µm bin for a D⁻³ size distribution
 constexpr float SPS_GE5_FRACTION = 0.57f;
 
+// DLHR-L10D (PDT-106, ±10 inH2O differential) 24-bit pressure word → Pa:
+//   P [inH2O] = 1.25 · ((Pdig − 0.5·2^24) / 2^24) · FSS,  FSS = 20 inH2O (full-scale span),  1 inH2O = 249.0889 Pa
+// TO CHECK against the DLHR datasheet during commissioning (and PDT-106 against a reference manometer across FAN-102)
+constexpr float DLHR_FSS_INH2O = 20.0f, PA_PER_INH2O = 249.0889f;
+constexpr float dlhrPa(uint32_t pdig) { return 1.25f * (((int32_t)pdig - 0x800000) / 16777216.0f) * DLHR_FSS_INH2O * PA_PER_INH2O; }
+
 // ---------------------------------------------------------------- rig constants
 constexpr float ROOM_V = 0.4925f * 0.490f * 0.395f;   // m³ (0.0953)
-constexpr float HUM_W_RATED = 33.75f;                  // W at 100 % (45 g/h × 0.75 Wh/g)
 constexpr float CTRL_W = 3.5f;                         // controller + HMI + sensors (not on a CT channel)
 
 // timing

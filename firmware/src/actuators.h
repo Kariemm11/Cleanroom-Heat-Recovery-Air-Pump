@@ -1,5 +1,5 @@
-// Actuator drivers: PWM fans, DV-101 diverter, compressor speed (0–5 V), 4-way valve, EEV stepper,
-// PTC reheat and steam humidifier.
+// Actuator drivers: PWM fans, DV-101 diverter, compressor speed (0–5 V), 4-way valve, EEV stepper
+// and PTC reheat.
 #pragma once
 #include "control.h"
 

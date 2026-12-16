@@ -31,7 +31,7 @@ import {
 } from '@node-projects/acad-ts';
 
 const PLANT_ASMS = ['AHU', 'Heat-recovery air-pump unit', 'Fresh-air compressor',
-  'Exhaust safety: PT-102 + DV-101 + outer HEPA', 'Ductwork'];
+  'Exhaust safety: PT-102 + DV-101 + FAN-103B bypass', 'Ductwork'];
 const ASSEMBLY_FILE = 'cleanroom-rig-assembly.dwg';
 const PLANT_FILE = 'plant-system-AHU-and-air-pump-in-parallel.dwg';
 const VERSIONS = { AC1032: 'AutoCAD 2018', AC1027: 'AutoCAD 2013', AC1024: 'AutoCAD 2010', AC1018: 'AutoCAD 2004' };

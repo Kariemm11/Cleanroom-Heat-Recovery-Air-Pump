@@ -33,7 +33,7 @@ void help(Print& o) {
 
 void printSettings(Print& o, const rig::Controller& c) {
   o.printf("# flow %.2f m3/h (100 %% fresh air), RH limit %.0f %%, dP %.1f Pa, EF %.2f, COP base %.1f\n", c.sp.flow, c.sp.rh, c.sp.dp, c.sp.ef, c.sp.copBase);
-  o.printf("# PT-102 trip %.0f /m3, reset %.0f /m3, DV-101 %s\n", c.sp.pxTrip, c.sp.pxReset, c.diverted ? "to outer HEPA" : "to air pump");
+  o.printf("# PT-102 trip %.0f /m3, reset %.0f /m3, DV-101 %s\n", c.sp.pxTrip, c.sp.pxReset, c.diverted ? "to bypass" : "to air pump");
   o.printf("# winter coil %.1f sup %.1f room %.1f | summer coil %.1f sup %.1f room %.1f | control %s (supply SP now %.1f)\n", c.sp.winter.coil, c.sp.winter.sup, c.sp.winter.room,
            c.sp.summer.coil, c.sp.summer.sup, c.sp.summer.room, c.sp.roomCtl ? "room (L8 cascade)" : "fixed supply", c.k.supSP);
   o.printf("# season %s, recovery %s, run %s\n", c.season == rig::Season::Winter ? "winter" : "summer", c.recovery ? "on" : "off", c.on ? "on" : "off");
@@ -187,7 +187,7 @@ void hmi(Print& o, const rig::Controller& c, const rig::Measured& m) {
   nx(o, "co2", c.k.co2h, 1, " g/h"); nx(o, "ewh", (float)c.Ewh, 1, " Wh");
   nxs(o, "mode", c.season == rig::Season::Winter ? (c.recovery ? "WINTER - RECOVERY ON" : "WINTER - BASELINE") : (c.recovery ? "SUMMER - RECOVERY ON" : "SUMMER - BASELINE"));
   nxs(o, "grade", c.k.roomGrade);
-  nxs(o, "dv101", c.diverted ? "EXHAUST -> OUTER HEPA" : "EXHAUST -> AIR PUMP");
+  nxs(o, "dv101", c.diverted ? "EXHAUST -> BYPASS" : "EXHAUST -> AIR PUMP");
   char al[64] = "";
   for (int i = 0, n = 0; i < rig::ALARM_COUNT && n < 6; i++) if (c.alarm[i]) { strcat(al, rig::ALARMS[i].id); strcat(al, " "); n++; }
   nxs(o, "alarms", al[0] ? al : "no alarms");

@@ -9,12 +9,13 @@
      → supply riser (supply-air station: TT/MT-105, PDT-107, PT-103) → bag-in/bag-out HEPA terminals
      (3 ceiling + LAF hood) → clean room
      clean room → BIBO HEPA exhaust terminals → PT-102 → DV-101 diverter ─┬─ Cu plate core (exhaust lane) → exhaust-air coil → FAN-103 → common roof stack
-                                                                          └─ outer BIBO HEPA → FAN-103B → common roof stack
+                                                                          └─ bypass → FAN-103B → common roof stack
 
    The copper plate core (Ra ≤ 0.8 µm) keeps the two streams apart: the exhaust only pre-cools
    (summer) or pre-heats (winter) the fresh air through the plates. If PT-102 sees particles in the
    exhaust (contamination, or a leaking terminal filter), L3 throws DV-101 and the exhaust bypasses
-   the air pump through the outer HEPA. DV-101 is spring return: power off = HEPA bypass (fail-safe).
+   the air pump through FAN-103B, so it never reaches the Cu core. Every bit of exhaust has already been filtered
+   once by the H14 BIBO exhaust terminals. DV-101 is spring return: power off = bypass (fail-safe).
 
    One R32 air pump: in winter the pre-heat coil is its condenser and the exhaust-air
    coil its evaporator; in summer the reversing valve swaps them, the cooling coil is
@@ -54,7 +55,7 @@
   /* rig hardware ratings (12/24 V DC components) */
   var HW = {
     sfQ: 18, faQ: 12, efQ: 12,          // m³/h at 100 % speed
-    sfP: 8, faP: 14, efP: 6,            // W at 100 % speed (one exhaust fan runs: FAN-103, or FAN-103B on the HEPA bypass)
+    sfP: 8, faP: 14, efP: 6,            // W at 100 % speed (one exhaust fan runs: FAN-103, or FAN-103B on the bypass)
     phQ: 45, ccQ: 90, rhQ: 30,          // coil capacities, W thermal (100 % fresh air: sized for the summer latent load)
     sfP0: 1763,                         // FAN-102 shut-off pressure at 100 % speed, Pa (build-pack 07 §12 selection)
     sfEta: 0.20, sfIdle: 0.3,           // FAN-102 total efficiency (small blower 15–25 %) and drive idle, W
@@ -104,7 +105,7 @@
     return {
       flow: 6.0,      // supply airflow set point, m³/h (100 % fresh air)
       e1: 60,         // Cu plate core effectiveness, %
-      pxTrip: 1000,   // PT-102 exhaust particles ≥0.5 µm that divert the exhaust to the outer HEPA, /m³
+      pxTrip: 1000,   // PT-102 exhaust particles ≥0.5 µm that divert the exhaust to the FAN-103B bypass, /m³
       pxReset: 300,   // … and the level it must stay below for 60 s before it goes back to the air pump
       rh: 45,         // clean-room RH limit, %: L6 dehumidifies above it in summer (no humidifier: winter RH floats)
       dp: 15,         // clean-room pressure set point, Pa
@@ -147,7 +148,7 @@
       season: opts.season || "winter",
       recovery: true,            // false = baseline test (core bypassed, electric / plain chiller)
       on: true, t: 0,
-      // actuators (0..1) as driven by the loops, after slew limits; dv: 0 = exhaust to the air pump, 1 = to the outer HEPA
+      // actuators (0..1) as driven by the loops, after slew limits; dv: 0 = exhaust to the air pump, 1 = to the bypass
       act: { fa: 0, sf: 0, ef: 0, dv: 1, cmp: 0, rh: 0 },
       // plant states
       x: { Qsup: 0, Qfa: 0, Qex: 0, Qph: 0, Qcc: 0, Qrh: 0, dp: 0, Troom: amb, wroom: w0, R1: amb, Cp: c0 },
@@ -180,7 +181,7 @@
       trend: [], _trendT: 0,
       fh: 0                      // learnt supply-fan heat, K (TT-105 − coil leaving with the reheat off)
     };
-    m.loops.L3.out = 1;          // starts on the HEPA bypass until the exhaust is proven clean
+    m.loops.L3.out = 1;          // starts on the bypass until the exhaust is proven clean
     m.supSP = m.P[m.season].sup; trackSup(m);
     return m;
   }
@@ -226,8 +227,8 @@
       if (!proving) { L.L4.i = Math.min(L.L4.i, 0); L.L5.i = Math.min(L.L5.i, 0); }
       if (A.dv > 0.5) L.L4.i = Math.min(L.L4.i, 0);                // compressor locked out: no wind-up
     }
-    // L3: two-position exhaust diverter. PT-102 above the trip level for 5 s → DV-101 to the outer HEPA;
-    // back to the air pump only after 60 s below the reset level. Manual: MAN L3 0 (air pump) / 1 (HEPA).
+    // L3: two-position exhaust diverter. PT-102 above the trip level for 5 s → DV-101 to the bypass;
+    // back to the air pump only after 60 s below the reset level. Manual: MAN L3 0 (air pump) / 1 (bypass).
     var L3 = L.L3;
     L3.e = (s.PT102 - P.pxTrip) / P.pxTrip;
     m._tripT = s.PT102 > P.pxTrip ? m._tripT + dt : 0;
@@ -235,13 +236,13 @@
     if (L3.man) L3.out = L3.mv >= 0.5 ? 1 : 0;
     else if (L3.out < 0.5 && m._tripT >= 5) L3.out = 1;
     else if (L3.out >= 0.5 && m._holdT >= 60) L3.out = 0;
-    var div = A.dv > 0.5;                                         // exhaust is on the HEPA bypass
+    var div = A.dv > 0.5;                                         // exhaust is on the bypass
     var hpOk = !div;                                              // the air pump's exhaust-side coil needs exhaust air: locked out
-                                                                  // whenever DV-101 sends the exhaust to the HEPA (both seasons)
+                                                                  // whenever DV-101 sends the exhaust to the bypass (both seasons)
     var tgt = on ? {
       sf: L.L1.out, fa: L.L2.out, dv: L3.out, ef: L.L7.out,
       cmp: proving && hpOk ? L.L4.out : 0, rh: proving ? L.L5.out : 0
-    } : { sf: 0, fa: 0, dv: 1, ef: 0, cmp: 0, rh: 0 };    // power off: DV-101 springs to the HEPA bypass
+    } : { sf: 0, fa: 0, dv: 1, ef: 0, cmp: 0, rh: 0 };    // power off: DV-101 springs to the bypass
     // actuator slew limits (DV-101 strokes in 10 s, compressor ramps 10 %/s)
     var slew = { sf: 0.5, fa: 0.5, ef: 0.5, dv: 0.1, cmp: 0.1, rh: 0.5 };
     Object.keys(A).forEach(function (k) {
@@ -256,7 +257,7 @@
     var load = clamp(P.fload / 100, 0, 1.5), wetCoil = !winter && x.Qcc > 0.5;
     x.Qsup = lag(x.Qsup, supplyFlow(A.sf, load, wetCoil, x.dp), dt, 1.2);
     x.Qfa  = lag(x.Qfa,  HW.faQ * A.fa, dt, 1.2);
-    x.Qex  = lag(x.Qex,  HW.efQ * A.ef * (div ? 0.85 : 1), dt, 1.2);   // the outer HEPA adds resistance
+    x.Qex  = lag(x.Qex,  HW.efQ * A.ef, dt, 1.2);                      // the bypass has no filter: about the core path's resistance
     var Qsup = x.Qsup, Qfa = Qsup, Qexr = x.Qex, f = 1;
     // room pressure: supply in, exhaust + leakage out (quasi-static)
     var imb = Qsup - Qexr, dp = Math.sign(imb) * Math.pow(imb / HW.leakK, 2);
@@ -370,8 +371,8 @@
     var capture = 0.99 * clamp(Qsup / Math.max(0.6 * P.flow, 0.1), 0, 1);      // first-air sweep over the needles
     var CA = Csup + (1 - capture) * x.Cp + 250;                                // + a little from vial handling
     var r5 = 0.02;                                                             // ≥5 µm share of particles shed by people
-    // exhaust: through the H14 BIBO exhaust terminals (a leaking one lets 2 % through), then PT-102.
-    // On the bypass the outer BIBO HEPA cleans it again before it leaves the building.
+    // exhaust: through the H14 BIBO exhaust terminals (a leaking one lets 2 % through), then PT-102. These are the
+    // only exhaust filters: on the bypass the air leaves through FAN-103B and the stack without a second filter.
     var Cexh = x.Cp * (m.hepaLeak ? 0.02 : 5e-5);
     if (m.exContam) Cexh = Math.max(Cexh, 2e4);                   // contaminated-exhaust scenario: well over the trip level
     var Cdis = div ? Cexh * 5e-5 : Cexh;
@@ -476,7 +477,7 @@
       ["A03", "Clean-room pressure high", on && s.PDT101 > 40, 15, "warning"],
       ["A04", "Clean-room RH above its limit — dehumidification cannot hold it", on && s.MT106 > P.rh + 10, 120, "warning"],
       ["A05", "Evaporator at frost limit — air pump capped", on && m.recovery && m.season === "winter" && m.pw.frost, 30, "warning"],
-      ["A06", "Exhaust contaminated (PT-102) — diverted to the outer BIBO HEPA, recovery suspended", s.PT102 > P.pxTrip, 5, "serious"],
+      ["A06", "Exhaust contaminated (PT-102) — diverted to the FAN-103B bypass, recovery suspended", s.PT102 > P.pxTrip, 5, "serious"],
       ["A07", "Supply temperature off set point", on && Math.abs(s.TT105 - m.supSP) > 2, 90, "warning"],
       ["A08", "ACH below 20 /h (ISO 8 minimum)", on && s.FT102 / ROOM.V < 20, 30, "warning"],
       ["A09", "HEPA final filter ΔP high (PDT-102 > 450 Pa) — change the H13", on && s.PDT102 > 450, 10, "warning"],

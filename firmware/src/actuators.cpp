@@ -35,7 +35,7 @@ void pwmWrite(const Pwm& p, float duty01) {
 #endif
 }
 void fanWrite(const Pwm& p, float u) { pwmWrite(p, FAN_PWM_INVERTED ? 1.0f - u : u); }
-// DV-101: energise to send the exhaust to the air pump; de-energised it springs to the outer HEPA
+// DV-101: energise to send the exhaust to the air pump; de-energised it springs to the bypass
 void diverterWrite(float dv) { digitalWrite(PIN_DV101, dv < 0.5f ? HIGH : LOW); }
 
 // EEV: non-blocking stepping toward a target position
@@ -66,7 +66,7 @@ void begin() {
 
 void allOff() {
   fanWrite(FAN101, 0); fanWrite(FAN102, 0); fanWrite(FAN103, 0);
-  diverterWrite(1);                                 // fail-safe: exhaust through the outer HEPA
+  diverterWrite(1);                                 // fail-safe: exhaust through the bypass
   pwmWrite(CMP, 0); pwmWrite(HTR, 0);
   digitalWrite(PIN_RV101, LOW);
   eevTarget = 0;

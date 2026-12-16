@@ -41,14 +41,14 @@ Send commands on USB, or from the HMI. One command per line, not case-sensitive:
 | Command | Effect |
 |---|---|
 | `SET flow 6.0` | supply airflow set point, m³/h, 100 % fresh air (also `rh` % clean-room RH limit, `dp` Pa, `ef` kg CO₂/kWh, `cop` baseline COP) |
-| `SET trip 1000` / `SET reset 300` | PT-102 exhaust particle levels (/m³) that throw DV-101 to the outer HEPA / let it return |
+| `SET trip 1000` / `SET reset 300` | PT-102 exhaust particle levels (/m³) that throw DV-101 to the bypass / let it return |
 | `SET coil 21` / `SET sup 22` / `SET room 21` | temperature set points of the active season, °C: coil, fixed supply, clean room |
 | `TCTL room` / `TCTL supply` | temperature control: **room set point** (L8 cascade moves the supply set point to hold TT-106, the default) or a **fixed supply** set point |
 | `MODE winter` / `MODE summer` | sequenced season change: compressor stops, 30 s pressure equalisation, then the 4-way valve switches |
 | `REC on` / `REC off` | recovery on / **baseline test** (also bypass the cores by hand, see the commissioning guide) |
 | `RUN on` / `RUN off` | system on / everything off |
 | `MAN L5 40` / `AUTO L5` | a loop (L1…L8) in manual at 40 % output / back to auto (bumpless) |
-| `MAN L3 0` / `MAN L3 100` | force DV-101: exhaust to the air pump / to the outer HEPA (`AUTO L3` returns to PT-102 control) |
+| `MAN L3 0` / `MAN L3 100` | force DV-101: exhaust to the air pump / to the bypass (`AUTO L3` returns to PT-102 control) |
 | `RESET energy` | clear the Wh and CO₂ counters (start of an A/B test) |
 | `ZERO` | current-sensor zero (only with RUN off) |
 | `SCAN`, `GET`, `HELP` | list devices / print settings / list commands |
@@ -80,7 +80,7 @@ The firmware writes Nextion-style updates (`name.txt="value"` + `FF FF FF`) ever
 - There is **no humidifier**. In winter the room RH floats (about 16–20 % with −2 °C outdoor air); in summer L6 lowers the cooling-coil set point while MT-106 is above the RH limit, and A04 is raised if it still cannot hold it.
 - **AHU filters and supply fan:** A15, A16, A17 and A09 warn when the pre-filter, panel, bag or H13 filter ΔP passes its final value (150 / 150 / 250 / 450 Pa). A18 (serious) is raised when FAN-102 runs at ≥ 15 % but PDT-106 shows less than 30 % of the clean design rise (impeller or fan fault), A19 (serious) when PT-103 after the AHU H13 reads above 3 520 /m³ (HEPA leak or bypass). These are alarms only: they do not stop the plant.
 - **Fan heat:** FAN-102 warms the air after the coils (2–6 K as the filters load). The controller learns it from TT-105 while the PTC is off and aims the coil that much lower, so the supply still holds its set point.
-- **Contaminated exhaust (L3):** PT-102 above the trip level for 5 s throws DV-101 to the outer BIBO HEPA (alarm A06); it returns to the air pump only after 60 s below the reset level. A missing PT-102 reading counts as contaminated. DV-101 is spring return, so RUN off, a reset or a power cut leaves the exhaust on the HEPA. The compressor is locked out while the exhaust is diverted, in both seasons: its exhaust-side coil (evaporator in winter, condenser in summer) has no air.
+- **Contaminated exhaust (L3):** PT-102 above the trip level for 5 s throws DV-101 to the FAN-103B bypass (alarm A06); it returns to the air pump only after 60 s below the reset level. A missing PT-102 reading counts as contaminated. DV-101 is spring return, so RUN off, a reset or a power cut leaves the exhaust on the bypass. The compressor is locked out while the exhaust is diverted, in both seasons: its exhaust-side coil (evaporator in winter, condenser in summer) has no air.
 - Hardware protection still needed: a 130 °C thermal fuse on the PTC, a fuse per channel, and the compressor driver's own over-current protection (see the wiring diagram).
 
 ## Tests (on a PC, no hardware)

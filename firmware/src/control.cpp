@@ -9,7 +9,7 @@ const AlarmDef ALARMS[ALARM_COUNT] = {
     {"A03", "Clean-room pressure high", 15, false},
     {"A04", "Clean-room RH above its limit — dehumidification cannot hold it", 120, false},
     {"A05", "Evaporator at frost limit, air pump capped", 30, false},
-    {"A06", "Exhaust contaminated (PT-102): diverted to the outer BIBO HEPA", 5, true},
+    {"A06", "Exhaust contaminated (PT-102): diverted to the FAN-103B bypass", 5, true},
     {"A07", "Supply temperature off set point", 90, false},
     {"A08", "ACH below 20 /h", 30, false},
     {"A09", "HEPA final filter ΔP high (PDT-102 > 450 Pa) — change the H13", 10, false},
@@ -42,7 +42,7 @@ Controller::Controller() {
   L[5].init("L6 room RH limit -> cooling-coil reset (summer dehumidification)", 2.0f, 120.0f, 0, 1);
   L[6].init("L7 room pressure -> FAN-103", 0.35f, 1.5f, 0, 1);
   L[7].init("L8 room temp -> supply set point (cascade)", 1.5f, 300.0f, 0, 1);
-  L[2].out = 1.0f;            // the exhaust starts on the HEPA bypass until PT-102 proves it clean
+  L[2].out = 1.0f;            // the exhaust starts on the bypass until PT-102 proves it clean
   pendingSeason = season;
 }
 
@@ -104,15 +104,15 @@ void Controller::step(const Measured& m, float dt) {
   }
 
   // L3 exhaust diverter (2-position, runs even with RUN off): PT-102 above the trip level for 5 s →
-  // DV-101 to the outer BIBO HEPA; back to the air pump only after 60 s below the reset level.
-  // A missing PT-102 reading counts as contaminated (fail-safe). Manual: MAN L3 0 = air pump, ≥50 = HEPA.
+  // DV-101 to the FAN-103B bypass; back to the air pump only after 60 s below the reset level.
+  // A missing PT-102 reading counts as contaminated (fail-safe). Manual: MAN L3 0 = air pump, ≥50 = bypass.
   tripS = (!pxOk || m.PT102 > sp.pxTrip) ? tripS + dt : 0;
   holdS = (pxOk && m.PT102 < sp.pxReset) ? holdS + dt : 0;
   L[2].e = pxOk ? (m.PT102 - sp.pxTrip) / sp.pxTrip : 1.0f;
   if (L[2].man) L[2].out = L[2].mv >= 0.5f ? 1.0f : 0.0f;
   else if (L[2].out < 0.5f && tripS >= 5.0f) L[2].out = 1.0f;
   else if (L[2].out >= 0.5f && holdS >= 60.0f) L[2].out = 0.0f;
-  tgt.dv = on ? L[2].out : 1.0f;              // RUN off: the actuator is de-energised and springs to the HEPA
+  tgt.dv = on ? L[2].out : 1.0f;              // RUN off: the actuator is de-energised and springs to the bypass
 
   // compressor protection: below the driver's minimum speed it is off; min off / min run times;
   // a season change stops it, waits for the pressures to equalise, then switches the 4-way valve

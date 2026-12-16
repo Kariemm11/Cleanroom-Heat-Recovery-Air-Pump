@@ -49,14 +49,14 @@ var LABEL={TT101:"Fresh air °C",MT101:"Fresh air %RH",FT101:"Fresh-air flow m³
  TT106:"Room °C",MT106:"Room %RH",
  TT107:"Exhaust to the air pump °C",TT108:"Exhaust °C",CT101:"Compressor A",CT102:"Fans A",CT103:"PTC reheat A",VT101:"Bus V",PT101:"Room ≥0.5 µm /m³",
  PT101R5:"Room ≥5 µm /m³",PT101A:"Fill point ≥0.5 µm /m³",PT101A5:"Fill point ≥5 µm /m³",PT102:"Exhaust ≥0.5 µm /m³ (before DV-101)",PT103:"Supply after the AHU HEPA ≥0.5 µm /m³",RPM101:"FAN-101 rpm",RPM102:"FAN-102 rpm",RPM103:"FAN-103 rpm"};
-var OUT={fa:"FAN-101 fresh air",sf:"FAN-102 supply",ef:"FAN-103/103B exhaust",dv:"DV-101 to outer HEPA",cmp:"CMP-101 compressor",rh:"HTR-101 PTC"};
+var OUT={fa:"FAN-101 fresh air",sf:"FAN-102 supply",ef:"FAN-103/103B exhaust",dv:"DV-101 to bypass",cmp:"CMP-101 compressor",rh:"HTR-101 PTC"};
 function fmt(v,d){return v==null||isNaN(v)?"—":Number(v).toFixed(d);}
 function log(s){var l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight;}
 function render(j){
   var k=j.k||{}, s=j.s||{}, u=j.u||{};
   var tiles=[["ACH",fmt(k.ach,1)+" /h"],["Room pressure",fmt(s.PDT101,1)+" Pa"],["Supply",fmt(s.FT102,2)+" m³/h"],["Room",fmt(s.TT106,1)+" °C · "+fmt(s.MT106,0)+" %"],
     ["Power",fmt(k.P,1)+" W"],["Baseline twin",fmt(k.Pb,1)+" W"],["Saving",fmt((k.sav||0)*100,0)+" %"],["CO₂",fmt(k.co2h,1)+" g/h"],
-    ["Energy",fmt(k.Ewh,1)+" / "+fmt(k.Ewhb,1)+" Wh"],["Particles",(k.room||"-")+" room · "+(k.fill||"-")+" fill"],["Exhaust",(u.dv>0.5?"→ outer HEPA":"→ air pump")+" · PT-102 "+fmt(s.PT102,0)],["Mode",(j.mode||"")+(j.rec?" · recovery":" · baseline")+(j.on?"":" · OFF")]];
+    ["Energy",fmt(k.Ewh,1)+" / "+fmt(k.Ewhb,1)+" Wh"],["Particles",(k.room||"-")+" room · "+(k.fill||"-")+" fill"],["Exhaust",(u.dv>0.5?"→ bypass":"→ air pump")+" · PT-102 "+fmt(s.PT102,0)],["Mode",(j.mode||"")+(j.rec?" · recovery":" · baseline")+(j.on?"":" · OFF")]];
   $("kpis").innerHTML=tiles.map(function(t){return '<div class="t"><div class="n">'+t[0]+'</div><div class="v">'+t[1]+'</div></div>';}).join("");
   $("sens").innerHTML=Object.keys(LABEL).map(function(key){var d=/^PT/.test(key)||/^RPM/.test(key)||/^PDT10[2-7]/.test(key)?0:(/^CT/.test(key)?3:(/^MT/.test(key)?0:2));return "<tr><td>"+key+"</td><td>"+LABEL[key]+'</td><td class="v">'+fmt(s[key],d)+"</td></tr>";}).join("");
   $("outs").innerHTML=Object.keys(OUT).map(function(key,i){return "<tr><td>"+OUT[key]+'</td><td class="v">'+fmt((u[key]||0)*100,0)+" %"+(j.man&&j.man[["sf","fa","dv","cmp","rh","","ef"].indexOf(key)]?" (manual)":"")+"</td></tr>";}).join("")+

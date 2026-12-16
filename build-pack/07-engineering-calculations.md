@@ -84,11 +84,11 @@ system curve     Δp_sys(Q) = Σ Δp_i,design · (Q/6)^n_i + ΔP_room      Δp_f
 operating point  Δp_fan(Q, u) = Δp_sys(Q)   (solved by bisection; lag τ = 1.2 s)
 power (ISO 5801) P_sf = P_idle + Q · Δp_fan / η      η = 0.2, P_idle = 0.3 W
 ```
-**100 % fresh air, once through.** The rig handles hazardous material, so nothing is recirculated: there is no mixing box, no recirculation damper and no exhaust air inside the AHU. Every m³ supplied is fresh air, and every m³ exhausted leaves through the air-pump unit's Cu plate core (or, when contaminated, through the outer HEPA):
+**100 % fresh air, once through.** The rig handles hazardous material, so nothing is recirculated: there is no mixing box, no recirculation damper and no exhaust air inside the AHU. Every m³ supplied is fresh air, and every m³ exhausted leaves through the air-pump unit's Cu plate core (or, when contaminated, through the FAN-103B bypass):
 ```
 Q_fa = Q_sup              f = Q_fa / Q_sup = 1              Q_rec = 0
 Q_ex = Q_sup − Q_leak      (the room pressure set point decides Q_leak)
-Q_core = Q_ex (DV-101 to the air pump)      Q_bypass = Q_ex (DV-101 to the outer HEPA)
+Q_core = Q_ex (DV-101 to the air pump)      Q_bypass = Q_ex (DV-101 to the bypass)
 ```
 FAN-101 and FAN-102 are in series. FAN-102 (L1) sets the supply flow; FAN-101 (L2) keeps the fresh-air header balanced, i.e. it makes FT-101 equal FT-102, so the supply fan does not have to pull the fresh air through the Cu core and filters on its own.
 Heat-capacity rate of an air stream: `C = Q · ρ · c_p / 3600` [W/K], with Q in m³/h. At the 6.0 m³/h design supply, C_sup = 2.012 W/K.
@@ -143,7 +143,7 @@ Q_ev,max = C_ex · (R₂ + 3)          Q_cond,max = Q_ev,max · COP / (COP − 1
 ```
 Q_rej = Q_cc + W − Q_dsh,used          Q_air,max = C_ex · (45 − R₂)          Q_out = max(0, Q_rej − Q_air,max)
 ```
-**Exhaust on the HEPA bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer it is locked out too: its exhaust-side coil (the condenser in summer) has no air to reject the heat to, so the supply follows the outdoor air until the exhaust is clean again.
+**Exhaust on the bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer it is locked out too: its exhaust-side coil (the condenser in summer) has no air to reject the heat to, so the supply follows the outdoor air until the exhaust is clean again.
 
 ## 7. Clean-room balances
 
@@ -176,10 +176,10 @@ steady state:  C* = (Q_sup·C_sup + Q_in·C_lab + G) / Q_out
 fill point (LAF first air):  C_A = C_sup + (1 − κ)·C + 250,   κ = 0.99 · min(1, Q_sup / (0.6·Q_set))
 recovery to 1 % (100:1):  t = ln(100) / ACH = 4.6 / ACH  [h]
 exhaust after the H14 BIBO exhaust terminals (PT-102):  C_ex = C · (1 − η_H14)   (a leaking terminal: C · 0.02)
-to atmosphere:  C_dis = C_ex (to the air pump)   or   C_ex · (1 − η_H14,outer) (HEPA bypass)
+to atmosphere:  C_dis = C_ex (to the air pump, or on the bypass: already H14-filtered at the terminals)
 ```
-**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above 1 000 /m³ for 5 s, DV-101 throws to the outer BIBO HEPA; it returns to the air pump only after 60 s below 300 /m³. Normal running gives C_ex ≈ 6.0 /m³. Test case, a powder release at the filler of 10000000 particles/min for 60 s: the room peaks at 65000000 /m³ and PT-102 at 3 186 /m³; DV-101 throws 28 s after the start and the exhaust returns to the air pump after 4.5 min. While diverted, the discharge passes two H14 stages (terminal + outer). 
-**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B after the outer HEPA, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ 606 mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.
+**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above 1 000 /m³ for 5 s, DV-101 throws to the FAN-103B bypass; it returns to the air pump only after 60 s below 300 /m³. Normal running gives C_ex ≈ 6.0 /m³. Test case, a powder release at the filler of 10000000 particles/min for 60 s: the room peaks at 65000000 /m³ and PT-102 at 3 186 /m³; DV-101 throws 28 s after the start and the exhaust returns to the air pump after 4.5 min. While diverted, the discharge has passed one H14 stage (the BIBO exhaust terminal) and never touches the Cu core, so nothing can cross into the fresh air. 
+**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B on the bypass, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ 606 mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.
 
 Default shedding G = 12 000 /min = 720 000 /h. So C* ≈ G / Q_sup = 120 000 /m³ (Grade B in operation, limit 352 000). The model gives 120 888 /m³ in the room and 1 459 /m³ at the fill point (Grade A limit 3 520). Recovery 100:1 takes 4.4 min. EU GMP Annex 1 guides 15–20 min.
 
@@ -205,7 +205,7 @@ manual: u_k = MV,  I_k = MV − K_p·e_k   (bumpless return to auto)
 
 **Sequencing and interlocks:**
 - Airflow proving: `FT102 > 0.25·Q_set and FT102 > 0.5 m³/h`. Without it the compressor and the PTC stay off, and the integrators of L4 and L5 are held at ≤ 0.
-- L3 is not a PI loop: it is a two-position switch with a time delay and a hold. A missing PT-102 reading counts as contaminated. DV-101 is **spring return**: with RUN off, a controller fault or a power cut it rests on the HEPA bypass (fail-safe), and the start-up begins there until the exhaust has been clean for 60 s.
+- L3 is not a PI loop: it is a two-position switch with a time delay and a hold. A missing PT-102 reading counts as contaminated. DV-101 is **spring return**: with RUN off, a controller fault or a power cut it rests on the bypass (fail-safe), and the start-up begins there until the exhaust has been clean for 60 s.
 - Exhaust diverted, either season: the compressor is locked out, because its exhaust-side coil (evaporator in winter, condenser in summer) has no air, and L4's integrator is held at ≤ 0.
 - Summer dehumidification: `T_coil,set = T_coil,set,0 − 6 K · u_L6` (cooling-coil reset).
 - Fan heat: FAN-102 warms the air after the coils (2.5 K learnt at the clean winter design point, more when the filters load). The controller learns it from what it measures and aims the coil that much lower: `ΔT_fan ← TT105 − T_coil,PV` (lag τ = 60 s, only while the reheat is off), `T_coil,set = min(T_coil,set,0 − reset, T_sup,set − ΔT_fan − (summer ? 0.5 : 0))`.
@@ -219,7 +219,7 @@ manual: u_k = MV,  I_k = MV − K_p·e_k   (bumpless return to auto)
 | A03 | PDT-101 > 40 Pa | 15 | warning |
 | A04 | MT-106 > RH_limit + 10 % (high only: there is no humidifier) | 120 | warning |
 | A05 | evaporator at the frost limit (winter, recovery on) | 30 | warning |
-| A06 | PT-102 > trip level: exhaust diverted to the outer BIBO HEPA | 5 | serious |
+| A06 | PT-102 > trip level: exhaust diverted to the FAN-103B bypass | 5 | serious |
 | A07 | |TT-105 − T_sup,set| > 2 K | 90 | warning |
 | A08 | ACH < 20 /h | 30 | warning |
 | A09 | PDT-102 > 450 Pa (H13 HEPA final filter) | 10 | warning |
@@ -291,7 +291,7 @@ annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000
 
 The twin matches the baseline test within 0.2 W. In summer the baseline coil sees outdoor air, not air pre-cooled by the Cu core: while the RH limit holds the coil (wet coil), the same moisture removal needs the same surface temperature, so with the bypass factor the baseline air leaves the coil BF·(T_mb − TT109) warmer and needs that much less reheat. Taking the recovery run's coil leaving temperature and reheat as the baseline's would overstate the baseline by ≈ 3 W (≈ 6 %) at the summer design point.
 
-**Exhaust held on the HEPA bypass** (DV-101 thrown, e.g. after a release): winter supply 15.1 °C with 41.3 W (compressor locked out, PTC only; alarms A07); summer supply 37.2 °C with 11.3 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
+**Exhaust held on the bypass** (DV-101 thrown, e.g. after a release): winter supply 15.1 °C with 41.0 W (compressor locked out, PTC only; alarms A07); summer supply 37.2 °C with 11.0 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
 
 At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at 14.1 °C instead of 21.0 °C, and the PTC reheat makes up the difference (2.7 W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.
 
@@ -332,7 +332,7 @@ Targets for a rig this size: ≤ 3 m/s in the supply main (quiet, small ΔP); �
 | Exhaust main: clean room → DV-101 | 5.50 | 16.0 × 22.0 | 18.5 / 20.4 | 0.20 | 4.34 | 5 328 | turbulent | 0.037 | 0 | 0.40 | 9.1 | collector tee K 0.4 |
 | Exhaust: DV-101 → air-pump unit (Cu core) | 5.50 | 16.0 × 22.0 | 18.5 / 20.4 | 0.11 | 4.34 | 5 328 | turbulent | 0.037 | 2 | 1.00 | 13.7 | normal path |
 | Exhaust: air-pump unit → roof stack | 5.50 | 16.0 × 22.0 | 18.5 / 20.4 | 1.29 | 4.34 | 5 328 | turbulent | 0.037 | 4 | 2.00 | 51.8 | to the common stack, tee K 0.6 |
-| HEPA bypass: DV-101 → outer BIBO HEPA | 5.50 | 16.0 × 22.0 | 18.5 / 20.4 | 0.22 | 4.34 | 5 328 | turbulent | 0.037 | 1 | 0.95 | 15.7 | only when DV-101 is thrown |
+| Exhaust bypass: DV-101 → FAN-103B | 5.50 | 16.0 × 22.0 | 18.5 / 20.4 | 0.28 | 4.34 | 5 328 | turbulent | 0.037 | 1 | 0.95 | 17.2 | only when DV-101 is thrown |
 | Bypass discharge: FAN-103B → roof stack | 5.50 | 16.0 × 22.0 | 18.5 / 20.4 | 0.91 | 4.34 | 5 328 | turbulent | 0.037 | 4 | 2.90 | 53.4 | common stack: exit + rain cap K 1.5 |
 
 Result: the highest velocity is 4.89 m/s in *Core bypass: header → AHU (baseline test)*. Every run is ≤ 5 m/s. The supply main runs at 2.39 / 2.49 / 1.87 / 0.87 m/s. Duct friction is small next to the filters and coils (section 12), so the duct sizes in the model are adequate. Make the ducts from 2 mm clear PETG or acrylic sheet, solvent-welded, with the corners as mitred elbows; the long side is horizontal on horizontal runs.
@@ -396,7 +396,7 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 | Less: clean-room pressure | -15.0 | -15.0 | -15.0 |  |
 | **Total** | **305.0** | **525.0** | **745.0** |  |
 
-**FAN-103B exhaust fan (HEPA bypass): clean room → BIBO exhaust terminal → outer BIBO HEPA → roof stack** at Q = 5.50 m³/h
+**FAN-103B exhaust fan (bypass): clean room → BIBO exhaust terminal → DV-101 → FAN-103B → roof stack** at Q = 5.50 m³/h
 
 | Component | Clean (Pa) | Mid-life (Pa) | Final (Pa) | Note |
 |---|---|---|---|---|
@@ -404,20 +404,19 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 | Exhaust collectors C + B (duct, index run from terminal 3) | 20.3 | 20.3 | 20.3 |  |
 | Exhaust main (duct) | 9.1 | 9.1 | 9.1 |  |
 | DV-101 (open to the bypass) | 4.0 | 4.0 | 4.0 | DV-101 open blade |
-| HEPA bypass (duct) | 15.7 | 15.7 | 15.7 |  |
-| Outer BIBO HEPA (H14) | 120.0 | 285.0 | 450.0 | outer BIBO H14 (police filter) |
+| Exhaust bypass (duct) | 17.2 | 17.2 | 17.2 |  |
 | Backdraft damper | 5.0 | 5.0 | 5.0 | backdraft damper, open |
 | Bypass discharge + common stack (duct) | 53.4 | 53.4 | 53.4 |  |
 | Rain cap | 6.0 | 6.0 | 6.0 | rain cap |
 | Less: clean-room pressure | -15.0 | -15.0 | -15.0 |  |
-| **Total** | **338.5** | **668.5** | **998.5** |  |
+| **Total** | **220.0** | **385.0** | **550.0** |  |
 
 | Fan | Duty point (mid-life) | Must also reach (final, full speed) | Selection |
 |---|---|---|---|
 | FAN-102 supply | 6.00 m³/h at 950 Pa | 6.00 m³/h at 1 408 Pa | 24 V DC centrifugal (radial) blower, PWM + tach. Shut-off pressure ≥ 1 760 Pa, free air ≥ 18 m³/h |
 | FAN-101 fresh-air compressor | 6.00 m³/h at 296 Pa | 6.00 m³/h at 406 Pa | 24 V DC centrifugal blower, PWM + tach. Shut-off ≥ 508 Pa, free air ≥ 12 m³/h |
 | FAN-103 exhaust (air-pump unit) | 5.50 m³/h at 525 Pa | 5.50 m³/h at 745 Pa | 24 V DC blower ≥ 931 Pa shut-off, PWM + tach |
-| FAN-103B exhaust (outer HEPA) | 5.50 m³/h at 669 Pa | 5.50 m³/h at 999 Pa | 24 V DC blower ≥ 1 248 Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path |
+| FAN-103B exhaust (bypass) | 5.50 m³/h at 385 Pa | 5.50 m³/h at 550 Pa | 24 V DC blower ≥ 687 Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path |
 
 The supply path is the hardest duty, because four filter stages are in series (panel, bag, H13 and the H14 BIBO terminal). If the blower you find cannot reach 1 408 Pa, change the filters earlier: panel at 100 Pa, bag at 160 Pa, both HEPAs at 300 Pa (set the A09 limit to 300). That brings the final point down to **968 Pa**, which 75–97 mm high-pressure 24 V blowers can reach. Read each BIBO terminal's ΔP on its gauge port at every filter check.
 
@@ -426,13 +425,13 @@ The simulator runs FAN-102 on exactly this curve (p₀ = 1763 Pa, Q_free = 18 m�
 
 ## 13. Actuator sizing
 
-**DV-101 exhaust diverter.** A two-way blade in a tee at the end of the exhaust main (section 16.0 × 22.0 mm). The worst close-off pressure is the higher fan path at its final point, 999 Pa.
+**DV-101 exhaust diverter.** A two-way blade in a tee at the end of the exhaust main (section 16.0 × 22.0 mm). The worst close-off pressure is the higher fan path at its final point, 745 Pa.
 ```
-aerodynamic torque   T_a ≈ ΔP · A · c / 4 = 999 · 0.000352 · 0.022 / 4 = 0.00193 N·m
+aerodynamic torque   T_a ≈ ΔP · A · c / 4 = 745 · 0.000352 · 0.022 / 4 = 0.00144 N·m
 seal torque          T_s ≈ 5 N·m per m² of blade × 2 seats = 0.00352 N·m      linkage ≈ 0.02 N·m
-required             T = 0.0255 N·m   → with ×3 margin 0.0764 N·m
+required             T = 0.025 N·m   → with ×3 margin 0.0749 N·m
 ```
-Any 24 V **spring-return** on/off damper actuator has far more torque than this (the smallest are about 1–2 N·m). Choose one with a spring-return time ≤ 20 s and a built-in **SPDT auxiliary switch** (Belimo TF24-S class). Energised = exhaust to the air pump; de-energised (power cut, RUN off, controller fault) = spring to the outer HEPA, the safe position. The firmware drives it from GPIO21 through a logic MOSFET with a flyback diode; the auxiliary switch routes the exhaust-fan supply to FAN-103 or FAN-103B, so the fan that runs is always the one on the open path.
+Any 24 V **spring-return** on/off damper actuator has far more torque than this (the smallest are about 1–2 N·m). Choose one with a spring-return time ≤ 20 s and a built-in **SPDT auxiliary switch** (Belimo TF24-S class). Energised = exhaust to the air pump; de-energised (power cut, RUN off, controller fault) = spring to the bypass, the safe position. The firmware drives it from GPIO21 through a logic MOSFET with a flyback diode; the auxiliary switch routes the exhaust-fan supply to FAN-103 or FAN-103B, so the fan that runs is always the one on the open path.
 
 **PT-102 exhaust particle sensor.** On the exhaust main between the collector and DV-101, a few duct widths before the diverter, sampling through a short isokinetic probe. On the rig it is a third SPS30 on I²C mux channel 7 (indicative only, like PT-101). In a production plant use an ISO 21501-4 remote particle counter with a 4–20 mA or Modbus output: the trip level (1 000 /m³ ≥0.5 µm) is far below what a low-cost optical sensor can resolve.
 
@@ -558,7 +557,7 @@ The AHU and air-pump unit are Model C's units at 1.1 cm per model unit, as requi
 | EEV, filter-drier, sight glass | on the AHU base | EEV body ≈ Ø25 × 60 mm | plant-room floor, in the liquid line |
 | Sensors (SHT31, DS18B20 probes, SDP810, D6F) | as drawn | fit (DS18B20 in Ø3–4 mm probes) | fit |
 | PT-101 particle counter | 32 × 42 × 16 mm | two SPS30 (41 × 41 × 12 mm each) | enclosure ≈ 45 × 90 mm on the back wall |
-| BIBO HEPA housings (3 ceiling + LAF supply, 3 exhaust, 1 outer = 8) | as drawn | H14 media in 3D-printed frames, PVC change bags on Ø20–40 mm rings | fit; leak-scan every frame |
+| BIBO HEPA housings (3 ceiling + LAF supply, 3 exhaust = 7) | as drawn | H14 media in 3D-printed frames, PVC change bags on Ø20–40 mm rings | fit; leak-scan every frame |
 | DV-101 actuator | 18 × 18 × 13 mm | spring-return actuators ≈ 60 × 100 × 60 mm | **mount beside the duct**, shaft through the duct wall |
 
 The plant room is about 490 × 490 × 490 mm and the AHU fills only part of it, so all of these fit beside it without changing the AHU's shape.

@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-16-2';
+var BUILD='2026-12-16-3';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -785,8 +785,8 @@ var P_HR_EXIN=C2W(MX1+0.5,MY,MZU);                     // the air-pump unit's ex
 var P_HR_TOUT=C2W(MX1+0.5,MY,MZL);                     // … and its tempered fresh-air outlet spigot
 var TEMPR=[[P_HR_TOUT.x,P_HR_TOUT.y,P_HR_TOUT.z],[-24.8,P_HR_TOUT.y,P_HR_TOUT.z],[-24.8,P_HR_TOUT.y,-1.0],[-34.6,P_HR_TOUT.y,-1.0],[-34.6,P_AHU_OA.y,2.6]];
 var P_HR_FRESH=C2W(MX0-1.0,MY,MZU), P_HR_EXH=C2W(MX0-1.0,MY,MZL);
-/* outer HEPA on its own floor stand at the front-right of the plant room, next to the common exhaust stack;
-   the stack takes both exhausts (FAN-103 normal, FAN-103B bypass), each through a backdraft damper */
+/* FAN-103B (exhaust bypass) on a wall shelf beside the fresh-air compressor; the common exhaust stack at the
+   front-right takes both exhausts (FAN-103 normal, FAN-103B bypass), each through a backdraft damper */
 var BYP={y:22, z:-5.415, x0:-42.4, x1:-36, fx:-43.6, rx:-46.4, ty:40, sx:-7.5, sz:10, top:57, jy:45};
 var EXR=[[P_HR_EXH.x+0.1,P_HR_EXH.y,P_HR_EXH.z],[-48.4,P_HR_EXH.y,P_HR_EXH.z],[-48.4,P_HR_EXH.y,-21],[-48.4,BYP.jy,-21],
          [BYP.sx,BYP.jy,-21],[BYP.sx,BYP.jy,BYP.sz-0.8]];
@@ -842,21 +842,19 @@ duct('Exhaust collector B (behind the partition)',[[-1.75,9.6,GRILLE[1][1]],[-1.
 duct('Exhaust collector C (right wall, behind the operator)',[[T3.hx,T3.y,T3.z-3.5],[T3.hx,T3.y,T3.dz],[-1.75,T3.y,T3.dz],[-1.75,EXY,T3.dz],[-1.75,EXY,GRILLE[1][1]]],0.85);
 duct('Exhaust main: clean room → DV-101',[[-1.75,EXY,EXZ],[DVX+1.4,EXY,EXZ]],0.75,null,null,null,LANE);
 duct('Exhaust: DV-101 → air-pump unit (Cu core)',[[DVX-1.4,EXY,EXZ],[-27.2,EXY,EXZ],[-27.2,P_HR_EXIN.y,EXZ],[P_HR_EXIN.x+0.45,P_HR_EXIN.y,EXZ]],0.75,null,null,null,LANE);
-/* the HEPA bypass climbs from DV-101 and runs to the front of the plant room, towards the partition; the outer
-   HEPA, FAN-103B and a vertical stack through the roof sit there, well away from the fresh-air compressor and
-   its intake louvre (a contaminated discharge must never be drawn back into the fresh air) */
-
-/* the outer HEPA sits on a shelf beside the fresh-air compressor (both serviced from the outdoor-wall side);
-   its discharge still rises and runs to the one roof stack at the front-right, far from the fresh-air intake */
-duct('HEPA bypass: DV-101 → outer BIBO HEPA',[[DVX,EXY+1.4,EXZ],[DVX,BYP.y,EXZ],[BYP.x1,BYP.y,BYP.z]],0.75,null,null,null,LANE);
+/* the exhaust bypass climbs from DV-101 to FAN-103B on a shelf beside the fresh-air compressor (serviced from the
+   outdoor-wall side); its discharge rises and runs to the one roof stack at the front-right, far from the fresh-air
+   intake (a contaminated discharge must never be drawn back into the fresh air). There is no second filter on the
+   bypass: every bit of exhaust has already passed an H14 BIBO exhaust terminal before DV-101. */
+duct('Exhaust bypass: DV-101 → FAN-103B',[[DVX,EXY+1.4,EXZ],[DVX,BYP.y,EXZ],[BYP.x0,BYP.y,BYP.z]],0.75,null,null,null,LANE);
 duct('Bypass discharge: FAN-103B → roof stack',[[BYP.fx-1.2,BYP.y,BYP.z],[BYP.rx,BYP.y,BYP.z],[BYP.rx,BYP.ty,BYP.z],[BYP.sx,BYP.ty,BYP.z],
   [BYP.sx,BYP.ty,BYP.sz],[BYP.sx,BYP.top,BYP.sz]],0.75,null,null,null,LANE);
 flangeRing('Roof sleeve: common exhaust stack',BYP.sx,BY-TH/2,BYP.sz,0.75,'y');
 /* contaminated-exhaust protection: PT-102 watches the exhaust on its way to the air pump; if it carries
    particles (a release in the room, or a leaking exhaust-terminal filter) L3 throws DV-101 and the exhaust
-   goes through the outer BIBO HEPA (police filter) and FAN-103B to the common roof stack, never through the Cu core.
-   DV-101 is spring return: with no power it rests on the HEPA bypass (fail-safe). */
-var exhSafe=new THREE.Group(); exhSafe.userData.asm='Exhaust safety: PT-102 + DV-101 + outer HEPA'; rig.add(exhSafe);
+   bypasses the air pump through FAN-103B to the common roof stack, never through the Cu core, so nothing can
+   cross into the fresh air. DV-101 is spring return: with no power it rests on the bypass (fail-safe). */
+var exhSafe=new THREE.Group(); exhSafe.userData.asm='Exhaust safety: PT-102 + DV-101 + FAN-103B bypass'; rig.add(exhSafe);
 var DVBLADE;
 (function exhaustSafety(){
   var top=EXY+LANE[1]/2;
@@ -873,18 +871,17 @@ var DVBLADE;
   dv.add(at(box(0.5,0.5,0.4,std(new THREE.Color('#f59e0b'),{m:0.2,r:0.5})),DVX+0.5,EXY+0.9,EXZ+2.7));     // position indicator
   DVBLADE=at(box(2.4,0.12,1.9,MR.alu),DVX,EXY+0.3,EXZ); dv.add(DVBLADE);
   exhSafe.add(dv);
-  bibo('Outer BIBO HEPA housing (H14 police filter)',(BYP.x0+BYP.x1)/2,BYP.y,BYP.z,BYP.x1-BYP.x0,6.0,6.0,'+z',exhSafe);
-  var fb=new THREE.Group(); tag(fb,'FAN-103B HEPA-bypass exhaust fan');
+  var fb=new THREE.Group(); tag(fb,'FAN-103B exhaust-bypass fan');
   fb.add(at(box(2.4,4.4,4.4,MR.blue),BYP.fx,BYP.y,BYP.z));
   var mo=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,1.6,20),MR.alu); mo.rotation.x=Math.PI/2; at(mo,BYP.fx,BYP.y,BYP.z+3.0); fb.add(mo);
   exhSafe.add(fb);
   var cap=new THREE.Mesh(new THREE.ConeGeometry(2.2,1.4,4),MR.steel); cap.rotation.y=Math.PI/4; at(cap,BYP.sx,BYP.top+1.6,BYP.sz); tag(cap,'Exhaust stack rain cap');
-  var st=new THREE.Group(); tag(st,'Outer HEPA wall shelf');                       // on the outdoor wall, beside FAN-101
-  st.add(at(box(14,0.5,6.6,MR.alu),-42.2,BYP.y-3.25,BYP.z));
+  var st=new THREE.Group(); tag(st,'FAN-103B wall shelf');                         // on the outdoor wall, beside FAN-101
+  st.add(at(box(8,0.5,6.6,MR.alu),-45.2,BYP.y-3.25,BYP.z));
   st.add(at(box(0.5,5.5,6.6,MR.alu),-BX+TH+0.25,BYP.y-5.75,BYP.z));
   var br2=box(0.5,8,0.5,MR.alu); br2.rotation.z=-0.72; at(br2,-BX+3.9,BYP.y-6.6,BYP.z); st.add(br2);
   exhSafe.add(st);
-  [['Backdraft damper: normal exhaust',BYP.sx,BYP.jy,BYP.sz-1.6,0],['Backdraft damper: HEPA bypass',BYP.sx-2,BYP.ty,BYP.z,1]].forEach(function(q){
+  [['Backdraft damper: normal exhaust',BYP.sx,BYP.jy,BYP.sz-1.6,0],['Backdraft damper: exhaust bypass',BYP.sx-2,BYP.ty,BYP.z,1]].forEach(function(q){
     var g=new THREE.Group(); tag(g,q[0]); g.add(at(box(q[4]?0.5:2.0,2.6,q[4]?2.0:0.5,MR.steel),q[1],q[2],q[3]));
     var bl=box(q[4]?0.1:1.6,1.9,q[4]?1.6:0.1,MR.alu); bl.rotation[q[4]?'z':'x']=0.5; at(bl,q[1],q[2],q[3]); g.add(bl); exhSafe.add(g); });
   exhSafe.add(cap);
@@ -1508,7 +1505,7 @@ var PATHS={
          [P_AHU_OA.x+0.2,P_AHU_OA.y,P_AHU_OA.z,0.8,'f','oa']],
   supply: cw([[-13.2,YS,0,RW,'f','tin'],[-10.6,YS,0,RW,'f','tin'],[-9.8,YS,0,1.00,'f','tin'],[-8.7,YS,0,0.90,'f','tin'],
          [-7.1,YS,0,0.84,'f','tin'],[-5.7,YS,0,0.80,'f','tin'],[-4.3,YS,0,0.84,'f','t2'],[-3.9,YS,0,0.88,'f','t2']].concat(TRAIN_C)),
-  /* exhaust: low-level BIBO terminals → collector → PT-102 → DV-101 → Cu core (or the outer HEPA) */
+  /* exhaust: low-level BIBO terminals → collector → PT-102 → DV-101 → Cu core (or the FAN-103B bypass) */
   exA: [[0.6,GRILLE[0][0],GRILLE[0][1],1.0,'r','ret'],[-1.6,GRILLE[0][0],GRILLE[0][1],1.0,'r','ret'],[-1.75,EXY,GRILLE[0][1],0.8,'r','ret'],[-1.75,EXY,EXZ,0.8,'r','ret']],
   exC: [[BX-TH-0.6,T3.y,T3.z,1.0,'r','ret'],[T3.hx,T3.y,T3.z,1.0,'r','ret'],[T3.hx,T3.y,T3.z-3.5,0.8,'r','ret'],[T3.hx,T3.y,T3.dz,0.8,'r','ret'],
         [-1.75,T3.y,T3.dz,0.8,'r','ret'],[-1.75,EXY,T3.dz,0.8,'r','ret'],[-1.75,EXY,GRILLE[1][1],0.8,'r','ret'],[-1.75,EXY,EXZ,0.8,'r','ret']],
@@ -1521,9 +1518,9 @@ var PATHS={
          [MX0+1.4,MY,MZL,0.42,'r','exh']])).concat(EXR.map(function(p){ return [p[0],p[1],p[2],0.6,'r','exh']; }),
          [[BYP.sx,BYP.jy,BYP.sz,0.6,'r','exh'],[BYP.sx,BYP.top,BYP.sz,0.9,'r','exh'],[BYP.sx,BYP.top+6,BYP.sz,1.6,'r','exh']]),
   exByp: [[DVX,EXY+0.6,EXZ,0.6,'c','ret'],[DVX,BYP.y,EXZ,0.6,'c','ret'],[BYP.x1,BYP.y,BYP.z,0.6,'c','ret'],
-         [(BYP.x0+BYP.x1)/2,BYP.y,BYP.z,1.4,'r','ret'],[BYP.x0,BYP.y,BYP.z,0.8,'r','ret'],[BYP.fx-1.2,BYP.y,BYP.z,0.6,'r','ret'],[BYP.rx,BYP.y,BYP.z,0.6,'r','ret'],
-         [BYP.rx,BYP.ty,BYP.z,0.6,'r','ret'],[BYP.sx,BYP.ty,BYP.z,0.6,'r','ret'],[BYP.sx,BYP.ty,BYP.sz,0.6,'r','ret'],
-         [BYP.sx,BYP.top,BYP.sz,0.9,'r','ret'],[BYP.sx,BYP.top+6,BYP.sz,1.6,'r','ret']]
+         [BYP.x0,BYP.y,BYP.z,0.6,'c','ret'],[BYP.fx-1.2,BYP.y,BYP.z,0.6,'c','ret'],[BYP.rx,BYP.y,BYP.z,0.6,'c','ret'],
+         [BYP.rx,BYP.ty,BYP.z,0.6,'c','ret'],[BYP.sx,BYP.ty,BYP.z,0.6,'c','ret'],[BYP.sx,BYP.ty,BYP.sz,0.6,'c','ret'],
+         [BYP.sx,BYP.top,BYP.sz,0.9,'c','ret'],[BYP.sx,BYP.top+6,BYP.sz,1.6,'c','ret']]
 };
 var RISER0=[[P_AHU_SUP.x-0.2,P_AHU_SUP.y,P_AHU_SUP.z,1.0,'m','sup'],[RX,P_AHU_SUP.y,4.6,1.0,'m','sup'],[RX,P_AHU_SUP.y,RZ,1.0,'m','sup'],
   [RX,P_AHU_SUP.y+2.5,RZ,1.1,'m','sup'],[RX,RY,RZ,1.1,'m','sup'],[0.5,RY,RZ,1.1,'m','sup'],[8,RY,RZ,1.1,'m','sup'],
@@ -1920,19 +1917,19 @@ var DUCTAIR={
   'Exhaust collector C (right wall, behind the operator)':['Qret',0.333,'r','ret'],
   'Exhaust main: clean room → DV-101':['Qex',1,'r','ret'],
   'Exhaust: DV-101 → air-pump unit (Cu core)':['Qcore',1,'r','r1'],
-  'HEPA bypass: DV-101 → outer BIBO HEPA':['Qbyp',1,'c','ret'],
-  'Bypass discharge: FAN-103B → roof stack':['Qbyp',1,'r','ret']
+  'Exhaust bypass: DV-101 → FAN-103B':['Qbyp',1,'c','ret'],
+  'Bypass discharge: FAN-103B → roof stack':['Qbyp',1,'c','ret']
 };
 var DUCTCONTAM={'Exhaust collector A (behind the partition)':1,'Exhaust collector B (behind the partition)':1,
   'Exhaust collector C (right wall, behind the operator)':1,'Exhaust main: clean room → DV-101':1,
-  'HEPA bypass: DV-101 → outer BIBO HEPA':1,'Bypass discharge: FAN-103B → roof stack':1};
+  'Exhaust bypass: DV-101 → FAN-103B':1,'Bypass discharge: FAN-103B → roof stack':1};
 rigDucts.children.forEach(function(d){
   var k=DUCTAIR[d.userData.part]; if(!k || !d.userData.curve) return;
   addDuctFlow(d.userData.curve,d.userData.r*0.62,k[0],k[1],k[2],k[3]);       // the rectangle's inscribed core
   if(DUCTCONTAM[d.userData.part]){ var e=DUCTFLOW[DUCTFLOW.length-1]; e.dyn=true; e.ck0=e.ck; }
 });
-/* contaminated case: while DV-101 is on the outer HEPA the whole exhaust route (terminals → DV-101 → outer HEPA →
-   FAN-103B → stack) turns pink; in normal running it is orange, and the HEPA leg alone stays pink as the standby route */
+/* contaminated case: while DV-101 is on the bypass the whole exhaust route (terminals → DV-101 → FAN-103B → stack)
+   turns pink; in normal running it is orange */
 var CONTAMPATHS=['exA','exB','exC','exMain','exByp'], dvPink=null;
 function contamRoute(on){
   if(on===dvPink) return; dvPink=on;
@@ -2002,8 +1999,8 @@ var RIGLABELS=[
   {text:'Low-level exhaust terminals',sub:'H14 BIBO · straight to the air pump',a:W(0.6,GRILLE[0][0]+2,GRILLE[0][1]),o:W(9,-1,12)},
   {text:'Exhaust terminal 3',sub:'H14 BIBO · low on the wall behind the operator',a:W(BX-TH,T3.y+2,T3.z+3.5),o:W(6,-2,12)},
   {text:'PT-102 exhaust particles',sub:'diverts dirty exhaust before the air pump',a:W(-17,EXY+3.2,EXZ),o:W(4,8,6),tier:'plant'},
-  {text:'DV-101 diverter',sub:'spring return · fail-safe to the HEPA',a:W(DVX,EXY+1.4,EXZ+1.6),o:W(-3,6,8),tier:'plant'},
-  {text:'Outer BIBO HEPA + FAN-103B',sub:'beside the fresh-air compressor · out through the common roof stack',a:W((BYP.x0+BYP.x1)/2,BYP.y+3,BYP.z),o:W(4,9,9),tier:'plant'},
+  {text:'DV-101 diverter',sub:'three-way · spring return · fail-safe to the bypass',a:W(DVX,EXY+1.4,EXZ+1.6),o:W(-3,6,8),tier:'plant'},
+  {text:'FAN-103B exhaust bypass',sub:'contaminated exhaust skips the Cu core · out through the common roof stack',a:W(BYP.fx,BYP.y+3,BYP.z),o:W(4,9,9),tier:'plant'},
   {text:'Clean room',sub:'ACH = supply airflow ÷ room volume',a:W(26,30,-16),o:W(-4,14,-6),tier:'aux'},
   {text:'HMI-101 touch screen',sub:'7-inch · every set point',a:W(-38,46.8,BZ+2),o:W(-6,6,6),tier:'plant'},
   {text:'Main controller PCB',sub:'ESP32-S3 · 3 × ACS712 current',a:W(-21,PCB.y1,PCB.z+0.3),o:W(3,7,3),tier:'plant'},
@@ -2205,8 +2202,8 @@ var IO=[
   ['ACH','Air changes per hour',function(){return f1(m.kpi.ach)+' /h';},'FT-102 ÷ clean-room volume','calculated','calc'],
   ['FAN-101','Fresh-air compressor speed',function(){return f0(m.act.fa*100)+' %';},'24 V BLDC centrifugal blower','PWM GPIO38 · tach GPIO10','out'],
   ['FAN-102','Supply fan speed',function(){return f0(m.act.sf*100)+' %';},'24 V EC plug fan','PWM GPIO39 · tach GPIO11','out'],
-  ['FAN-103','Exhaust fan (air-pump unit) / FAN-103B (HEPA bypass)',function(){return f0(m.act.ef*100)+' % · '+(m.act.dv>0.5?'FAN-103B':'FAN-103');},'2 × 24 V EC fan, one PWM; DV-101 end switch powers the fan of the open path','PWM GPIO40 · tach GPIO12','out'],
-  ['DV-101','Exhaust diverter: air pump ⇄ outer BIBO HEPA',function(){return m.act.dv>0.5?'HEPA bypass':(m.act.dv<0.05?'to air pump':'moving '+f0(m.act.dv*100)+' %');},'24 V spring-return on/off actuator + SPDT end switch (fail-safe: HEPA)','MOSFET · GPIO21','out'],
+  ['FAN-103','Exhaust fan (air-pump unit) / FAN-103B (exhaust bypass)',function(){return f0(m.act.ef*100)+' % · '+(m.act.dv>0.5?'FAN-103B':'FAN-103');},'2 × 24 V EC fan, one PWM; DV-101 end switch powers the fan of the open path','PWM GPIO40 · tach GPIO12','out'],
+  ['DV-101','Exhaust three-way diverter: air pump ⇄ FAN-103B bypass',function(){return m.act.dv>0.5?'bypass':(m.act.dv<0.05?'to air pump':'moving '+f0(m.act.dv*100)+' %');},'24 V spring-return on/off actuator + SPDT end switch (fail-safe: bypass)','MOSFET · GPIO21','out'],
   ['CMP-101','Air-pump compressor',function(){return f0(m.act.cmp*100)+' %';},'24 V BLDC R32 compressor + driver','0–5 V via PWM-RC · GPIO41','out'],
   ['RV-101','Reversing valve',function(){return m.season==='winter'?'heating':'cooling';},'4-way valve coil','relay · GPIO42','out'],
   ['EEV-101','Expansion valve',function(){return f0(80+m.act.cmp*400)+' steps';},'stepper EEV','STEP/DIR · GPIO13/14','out'],
@@ -2232,13 +2229,13 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  /* supply */
  '<path class="ln lm" d="M400 110H880"/><path class="ln lm" d="M880 110H902V40H1060V60M972 40V60"/>'+
  /* exhaust: room → exhaust HEPA (H14 BIBO terminals: all return air is filtered here) → PT-102 → DV-101 three-way valve →
-    air-pump unit → common stack. Contaminated case: DV-101 flips → outer HEPA → FAN-103B → along the bottom → the same
-    common stack (one outlet, one rain cap). The HEPA route is always drawn: grey dashed on standby, solid pink while
+    air-pump unit → common stack. Contaminated case: DV-101 flips → FAN-103B → along the bottom → the same common
+    stack (one outlet, one rain cap). The bypass route is always drawn: grey dashed on standby, solid pink while
     DV-101 is on it; the normal exhaust is orange. */
  '<path class="ln lr" d="M930 196H905V205H640" id="m-exm"/><path class="ln lr" d="M640 205H355" id="m-exa"/><path class="ln lr" d="M215 205H34" id="m-exb"/>'+
  '<path class="ln lr" d="M34 205H10" id="m-stk"/>'+
- '<path class="ln lc off" d="M640 205V234H612M562 234H34V205" id="m-bypl"/>'+
- '<path class="flow" id="fl-f" d="M50 110H190V165H215M355 165H375V110H400"/><path class="flow" id="fl-s" d="M400 110H880H902V40H1060"/><path class="flow" id="fl-r" d="M930 196H905V205H640"/><path class="flow" id="fl-ra" d="M640 205H355M215 205H10"/><path class="flow" id="fl-rb" d="M640 205V234H612M562 234H34V205H10"/>'+
+ '<path class="ln lc off" d="M640 205V234H34V205" id="m-bypl"/>'+
+ '<path class="flow" id="fl-f" d="M50 110H190V165H215M355 165H375V110H400"/><path class="flow" id="fl-s" d="M400 110H880H902V40H1060"/><path class="flow" id="fl-r" d="M930 196H905V205H640"/><path class="flow" id="fl-ra" d="M640 205H355M215 205H10"/><path class="flow" id="fl-rb" d="M640 205V234H34V205H10"/>'+
  /* compressor */
  '<circle cx="92" cy="110" r="16" class="box"/><path d="M82 104l20 12M82 116l20-12" stroke="var(--ink-dim)" stroke-width="2"/>'+
  '<text x="92" y="146" text-anchor="middle" class="lb">FAN-101</text><text x="92" y="161" text-anchor="middle" class="val" id="m-fan101">–</text>'+
@@ -2276,26 +2273,26 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<rect class="tag" x="998" y="4" width="106" height="30" rx="4" id="m-pt103b"/><text x="1006" y="16" class="lb">PT-103 supply</text><text x="1006" y="29" class="val" id="m-pt103">–</text>'+
  '<text x="716" y="50" class="lb">supply-air station (riser)</text>'+
  '<rect class="tag" x="910" y="4" width="84" height="30" rx="4"/><text x="918" y="16" class="lb">FT-102</text><text x="918" y="29" class="val" id="m-ft102">–</text>'+
- /* exhaust safety: PT-102, DV-101, outer BIBO HEPA */
+ /* exhaust safety: PT-102, DV-101, FAN-103B bypass */
  '<rect class="tag" x="790" y="219" width="108" height="32" rx="4" id="m-pt102b"/><text x="798" y="232" class="lb">PT-102 exhaust</text><text x="798" y="246" class="val" id="m-pt102">–</text>'+
  '<rect class="tag" x="680" y="219" width="96" height="32" rx="4"/><text x="688" y="232" class="lb">TT-107 exhaust</text><text x="688" y="246" class="val" id="m-tt107">–</text>'+
  /* exhaust HEPA before DV-101: every bit of return air is filtered (H14) before it reaches the air pump or, if
-    contaminated, goes out through the outer HEPA */
+    contaminated, goes out through the FAN-103B bypass */
  '<rect x="846" y="196" width="48" height="18" class="box"/><path d="M850 199l8 4-8 4 8 4M862 199l8 4-8 4 8 4M874 199l8 4-8 4 8 4" stroke="var(--ink-dim)" fill="none"/>'+
  '<text x="870" y="190" text-anchor="middle" class="lb">Exhaust H14</text>'+
- /* DV-101 three-way valve: inlet from the room (right), port to the Cu core (left), port to the outer HEPA (down).
-    Open ports carry the stream colour, the shut port is solid grey; the vane flips from the core port to the HEPA port. */
+ /* DV-101 three-way valve: inlet from the room (right), port to the Cu core (left), port to the bypass (down).
+    Open ports carry the stream colour, the shut port is solid grey; the vane flips from the core port to the bypass port. */
  '<path class="vp n" id="m-v3i" d="M654 196L654 214L640 205Z"/><path class="vp n" id="m-v3a" d="M626 196L626 214L640 205Z"/>'+
  '<path class="vp x" id="m-v3b" d="M631 220L649 220L640 205Z"/>'+
  '<line x1="640" y1="205" x2="652" y2="205" class="vv" id="m-v3v" transform="rotate(180 640 205)"/><circle cx="640" cy="205" r="3" class="vc"/>'+
  '<text x="636" y="190" text-anchor="end" class="lb">DV-101</text>'+
  '<text x="644" y="190" text-anchor="start" class="val" id="m-dv">–</text>'+
- '<rect x="562" y="224" width="50" height="20" class="box"/><path d="M566 228l8 4-8 4 8 4M578 228l8 4-8 4 8 4M590 228l8 4-8 4 8 4" stroke="var(--ink-dim)" fill="none"/>'+
- '<text x="556" y="250" text-anchor="end" class="lb hz" id="m-bypt">outer HEPA H14 · FAN-103B</text>'+
+ '<circle cx="587" cy="234" r="9" class="box"/><path d="M581 230l12 8M581 238l12-8" stroke="var(--ink-dim)" stroke-width="2"/>'+
+ '<text x="587" y="251" text-anchor="middle" class="lb hz" id="m-bypt">FAN-103B</text>'+
  '<text x="44" y="250" class="lb hz" id="m-bypc">contaminated route → stack</text>'+
  /* colour key for the exhaust routes */
  '<rect x="912" y="217" width="16" height="5" rx="1" fill="var(--return)"/><text x="934" y="223" class="lg">normal exhaust → Cu core</text>'+
- '<rect x="912" y="230" width="16" height="5" rx="1" fill="var(--contam)"/><text x="934" y="236" class="lg">contaminated → outer HEPA</text>'+
+ '<rect x="912" y="230" width="16" height="5" rx="1" fill="var(--contam)"/><text x="934" y="236" class="lg">contaminated → bypass</text>'+
  '<path d="M914 242L914 250L922 246Z" class="vp x"/><text x="934" y="249" class="lg">DV-101 port shut</text>'+
  /* clean room */
  '<rect class="box" x="930" y="60" width="172" height="150" rx="4"/>'+
@@ -2316,7 +2313,7 @@ var LOOPS=[
   {k:'L1',pv:function(){return f2(m.s.FT102)+' m³/h';},sp:function(){return f2(P.flow)+' m³/h';},out:'FAN-102 supply fan',sens:'FT-102'},
   {k:'L2',pv:function(){return f2(m.s.FT101)+' m³/h';},sp:function(){return f2(m.s.FT102)+' m³/h (= FT-102, 100 % OA)';},out:'FAN-101 fresh-air compressor',sens:'FT-101'},
   {k:'L3',pv:function(){return kfmt(m.s.PT102)+' /m³';},sp:function(){return 'trip > '+kfmt(P.pxTrip)+' · reset < '+kfmt(P.pxReset);},out:'DV-101 exhaust diverter',sens:'PT-102',
-   meta:'2-position: trip after 5 s above the trip level, back to the air pump after 60 s below the reset level. Manual: < 50 % = air pump, ≥ 50 % = HEPA bypass.'},
+   meta:'2-position: trip after 5 s above the trip level, back to the air pump after 60 s below the reset level. Manual: < 50 % = air pump, ≥ 50 % = bypass.'},
   {k:'L4',pv:function(){return tC(m.season==='winter'?m.s.TT103:m.s.TT104);},sp:function(){return tC(m.coilSP||P[m.season].coil);},out:'CMP-101 air-pump compressor',sens:'TT-103 / TT-104'},
   {k:'L5',pv:function(){return tC(m.s.TT105);},sp:function(){return tC(m.supSP);},out:'HTR-101 reheat coil',sens:'TT-105'},
   {k:'L6',pv:function(){return f0(m.s.MT106)+' % RH';},sp:function(){return 'limit '+f0(P.rh)+' % RH';},out:'cooling-coil reset (summer dehumidification · no humidifier)',sens:'MT-106'},
@@ -2578,7 +2575,7 @@ $('trCsv').addEventListener('click',function(){
 });
 /* graphs → PNG: white background, fixed print colours, title, run details, legend with the value at the end of the window */
 function runLine(sl){ return 'Clean-room heat-recovery rig · '+(m.season==='winter'?'winter':'summer')+' · '+(m.recovery?'heat recovery on':'baseline test')+' · '+
-  (P.tctl==='room'?'room set point '+P[m.season].room+' °C':'fixed supply '+P[m.season].sup+' °C')+' · exhaust '+(m.act.dv>0.5?'→ outer HEPA':'→ Cu core')+
+  (P.tctl==='room'?'room set point '+P[m.season].room+' °C':'fixed supply '+P[m.season].sup+' °C')+' · exhaust '+(m.act.dv>0.5?'→ bypass':'→ Cu core')+
   ' · simulated '+tLbl(sl.x0,1)+' → '+tLbl(sl.x1,1); }
 function chartBlock(c,sl,W,H){
   var fs=13, legend=c.ser.map(function(s){ return {s:s,txt:s[1]+': '+vfmt(c,sl.d[sl.i1][s[0]])}; });
@@ -2640,7 +2637,7 @@ var BARRIERS=[
   {t:'Material transfer through the pass box',d:'Two interlocked doors that never open together, with a UV cycle between them. The clean room is never open to the lab.'},
   {t:'People: gowning and glove ports',d:'Grade B gown: hood, goggles, mask, overshoes, sterile gloves. Hands enter the RABS only through the glove ports; no open-door interventions.'},
   {t:'Heat recovery without cross-contamination',d:''},
-  {t:'Contaminated exhaust: PT-102 → DV-101 → outer HEPA',d:'PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust goes through the outer BIBO HEPA and FAN-103B to the common roof stack and never through the Cu core; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the HEPA path.'},
+  {t:'Contaminated exhaust: PT-102 → DV-101 → bypass',d:'Every bit of exhaust is filtered once by the H14 BIBO exhaust terminals before PT-102 and DV-101. PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust bypasses the air pump through FAN-103B to the common roof stack and never goes through the Cu core, so nothing can cross into the fresh air; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the bypass.'},
   {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room. Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify.'}
 ];
 var LIMITS=[['A','3 520','29','3 520','29','ISO 5'],['B','3 520','29','352 000','2 930','ISO 7'],
@@ -2678,7 +2675,7 @@ function updateContainment(){
   var ids={}; m.alarms.forEach(function(x){ ids[x.id]=1; });
   var dvx=m.act.dv;
   st[8]=s.PT102>P_.pxTrip?'bad':(dvx>0.5||s.PT102>P_.pxReset?'warn':'ok');
-  v[8]=dvx>0.5?'diverted to the outer HEPA · PT-102 '+kfmt(s.PT102)+' /m³':(dvx>0.05?'DV-101 moving':'to the air pump · PT-102 '+kfmt(s.PT102)+' /m³');
+  v[8]=dvx>0.5?'diverted to the bypass · PT-102 '+kfmt(s.PT102)+' /m³':(dvx>0.05?'DV-101 moving':'to the air pump · PT-102 '+kfmt(s.PT102)+' /m³');
   st[9]=(ids.A11||ids.A12)?'bad':(ids.A10?'warn':'ok'); v[9]=(ids.A11||ids.A12||ids.A10)?'limit exceeded: see Alarms':'within alert limits';
   BARRIERS.forEach(function(b,i){ setStt('ct-s-'+i,st[i]); setText('ct-v-'+i,v[i]); if(d[i]) setText('ct-d-'+i,d[i]); });
   var all=worst(st); setStt('ct-pill',all);
@@ -2773,8 +2770,8 @@ function updateHMI(force){
     $('m-pt103b').style.stroke=aid.A19?'var(--bad)':'';
     setText('m-tt109',tC(s.TT109)); setText('m-tt103',tC(s.TT103)); setText('m-tt104',tC(s.TT104));
     setText('m-tt105',tC(s.TT105)+' · '+f0(s.MT105)+' %'); setText('m-ft102',f2(s.FT102)+' m³/h'); setText('m-tt107',tC(s.TT107));
-    setText('m-pt102',kfmt(s.PT102)+' /m³'); setText('m-dv',m.act.dv>0.5?'→ outer HEPA':'→ air pump');
-    var dvH=m.act.dv>0.5;                                   // DV-101 on the outer HEPA: nothing flows to the air pump
+    setText('m-pt102',kfmt(s.PT102)+' /m³'); setText('m-dv',m.act.dv>0.5?'→ bypass':'→ air pump');
+    var dvH=m.act.dv>0.5;                                   // DV-101 on the bypass: nothing flows to the air pump
     $('m-bypl').classList.toggle('off',!dvH); $('m-exa').classList.toggle('off',dvH); $('m-exb').classList.toggle('off',dvH);
     $('m-bypt').classList.toggle('on',dvH); $('m-bypc').classList.toggle('on',dvH);
     ['m-exm','m-stk'].forEach(function(id){ var c=$(id).classList; c.toggle('lc',dvH); c.toggle('lr',!dvH); });   // the whole contaminated route turns pink
@@ -2877,7 +2874,7 @@ function updateTags(){
     'PDT-102':['PDT-102 HEPA',f0(s.PDT102)+' Pa'], 'PT-102':['PT-102 exhaust',kfmt(s.PT102)+' /m³'],
     'PDT-F':['PDT-103/104/105',f0(s.PDT103)+'·'+f0(s.PDT104)+'·'+f0(s.PDT105)+' Pa'], 'PDT-106':['PDT-106 fan ΔP',f0(s.PDT106)+' Pa'],
     'PDT-107':['PDT-107 duct',f0(s.PDT107)+' Pa'], 'PT-103':['PT-103 supply',kfmt(s.PT103)+' /m³'],
-    'DV-101':['DV-101 diverter',A.dv>0.5?'→ outer HEPA':'→ air pump'], 'FAN-103B':['FAN-103B bypass',f0((A.dv>0.5?A.ef:0)*100)+' %'],
+    'DV-101':['DV-101 diverter',A.dv>0.5?'→ bypass':'→ air pump'], 'FAN-103B':['FAN-103B bypass',f0((A.dv>0.5?A.ef:0)*100)+' %'],
     'FAN-102':['FAN-102 supply',f0(A.sf*100)+' %'], 'CMP-101':['CMP-101 R32',f0(A.cmp*100)+' %'],
     'FAN-103':['FAN-103 exhaust',f0((A.dv>0.5?0:A.ef)*100)+' %'], 'TT-108':['TT-108 exhaust',sgn(s.TT108)+' °C'],
     'FT-102':['FT-102 supply',f2(s.FT102)+' m³/h'], 'TT-106':['TT-106 · MT-106',sgn(s.TT106)+'° '+f0(s.MT106)+'%'],
@@ -2897,7 +2894,7 @@ function updateTags(){
 var _q=new THREE.Quaternion(), _up=new THREE.Vector3(0,1,0);
 function actuatorVisuals(){
   var A=m.act;
-  if(DVBLADE) DVBLADE.rotation.z=A.dv*Math.PI/4;           // DV-101 blade: flat = to the air pump, tilted = up to the HEPA
+  if(DVBLADE) DVBLADE.rotation.z=A.dv*Math.PI/4;           // DV-101 blade: flat = to the air pump, tilted = up to the bypass
   var roles=coilRoles();
   var out={preheat:m.season==='winter'?A.cmp:0,cooling:m.season==='summer'?A.cmp:0,reheat:A.rh,
            extract:m.recovery&&A.dv<0.5?A.cmp:0};
@@ -2933,7 +2930,7 @@ $('btnLeak').addEventListener('click',function(){ m.hepaLeak=!m.hepaLeak; this.s
 /* the AHU's H13 leaks (0.5 % penetration): PT-103 at the supply-air station sees it before the clean room (A19) */
 $('btnAhuLeak').addEventListener('click',function(){ m.ahuLeak=!m.ahuLeak; this.setAttribute('aria-pressed',String(m.ahuLeak)); });
 /* like Model A: clean exhaust goes through the Cu core; contaminated exhaust makes PT-102 trip and DV-101 send it to the
-   outer HEPA (5 s), and once it is clean again DV-101 waits 60 s below the reset level before going back */
+   FAN-103B bypass (5 s), and once it is clean again DV-101 waits 60 s below the reset level before going back */
 seg('segExh',function(v){
   m.exContam=v==='dirty';
   if(v==='clean'){ m.release=0; m.hepaLeak=false; $('btnLeak').setAttribute('aria-pressed','false'); }
@@ -2941,10 +2938,10 @@ seg('segExh',function(v){
 function hazText(){
   var px=m.s.PT102, tr=m.P.pxTrip, rs=m.P.pxReset, out=m.loops.L3.out, dv=m.act.dv;
   var t='PT-102 '+kfmt(px)+' /m³ · ';
-  if(out<0.5 && dv<0.02) t+=px>tr?'over the trip level · DV-101 to the HEPA in '+Math.max(0,5-m._tripT).toFixed(0)+' s':'clean · exhaust → Cu core';
-  else if(out>=0.5 && dv<0.98) t+='DV-101 moving → outer HEPA';
+  if(out<0.5 && dv<0.02) t+=px>tr?'over the trip level · DV-101 to the bypass in '+Math.max(0,5-m._tripT).toFixed(0)+' s':'clean · exhaust → Cu core';
+  else if(out>=0.5 && dv<0.98) t+='DV-101 moving → bypass';
   else if(out<0.5) t+='DV-101 moving → Cu core';
-  else t+=px<rs?'clean again · back to the Cu core in '+Math.ceil(Math.max(0,60-m._holdT))+' s':'contaminated · exhaust → outer HEPA · recovery off';
+  else t+=px<rs?'clean again · back to the Cu core in '+Math.ceil(Math.max(0,60-m._holdT))+' s':'contaminated · exhaust → bypass · recovery off';
   return (m.release>0?'release '+Math.ceil(m.release)+' s · ':'')+t;
 }
 seg('segCase',function(v){ state.casing=v; applyCasing(); applyExplode(); });
@@ -3117,7 +3114,7 @@ var HIN={
   dp:['Clean-room pressure set point (L7)','Pa','PDT-101',function(){ return sgn(m.s.PDT101)+' Pa'; }],
   e1:['Cu plate core effectiveness','%','HX-101',function(){ return m.recovery&&m.act.dv<0.5?f1(m.pw.Qrec)+' W moved':'no exhaust on the core'; }],
   pxTrip:['PT-102 trip level, particles ≥0.5 µm (L3)','/m³','PT-102',function(){ return kfmt(m.s.PT102)+' /m³'; }],
-  pxReset:['PT-102 reset level (60 s below it)','/m³','DV-101',function(){ return m.act.dv>0.5?'exhaust → outer HEPA':'exhaust → Cu core'; }],
+  pxReset:['PT-102 reset level (60 s below it)','/m³','DV-101',function(){ return m.act.dv>0.5?'exhaust → bypass':'exhaust → Cu core'; }],
   gain:['Room heat gain (operator, lights, equipment)','W','',null],
   gen:['Particles shed in the room, ≥0.5 µm','/min','PT-101',function(){ return kfmt(m.s.PT101)+' /m³ in the room'; }],
   amb:['Lab air around the box','°C','',null],
@@ -3211,7 +3208,7 @@ function inputRows(){
   r.push(['Simulated time','','','',hms(m.t)+' ('+r2(m.t)+' s)','',''],['System','','','',m.on?'running':'stopped','',''],
     ['Season running','','','',state.season,'',''],['Heat recovery','','','',m.recovery?'on':'baseline test','',''],
     ['Temperature control','','','',P.tctl==='room'?'room set point (L8 cascade)':'fixed supply set point','',''],
-    ['Exhaust scenario','PT-102 / DV-101','','',m.exContam?'contaminated':'clean','',m.act.dv>0.5?'exhaust → outer HEPA':'exhaust → Cu core']);
+    ['Exhaust scenario','PT-102 / DV-101','','',m.exContam?'contaminated':'clean','',m.act.dv>0.5?'exhaust → bypass':'exhaust → Cu core']);
   SEAS.forEach(function(k){ r.push([HIN[k][0],HIN[k][2],P.winter[k],P.summer[k],'',HIN[k][1],HIN[k][3]?HIN[k][3]():'']); });
   AIRK.concat(BOXK).forEach(function(k){ r.push([HIN[k][0],HIN[k][2],'','',P[k],HIN[k][1],HIN[k][3]?HIN[k][3]():'']); });
   return r;
@@ -3417,7 +3414,7 @@ var LOG={on:false,every:10,last:-1e9,rows:[],max:200000,dur:0,t0:0};
 function r2(v){ return v==null||isNaN(v)?'':Math.round(v*100)/100; }
 var LOGCOLS=[
   ['time_s',function(){return r2(m.t);}],['season',function(){return m.season;}],['heat_recovery',function(){return m.recovery?'on':'baseline';}],
-  ['temp_control',function(){return P.tctl;}],['exhaust_route',function(){return m.act.dv>0.5?'outer HEPA':'Cu core';}],
+  ['temp_control',function(){return P.tctl;}],['exhaust_route',function(){return m.act.dv>0.5?'bypass':'Cu core';}],
   ['outdoor_T_C',function(){return r2(m.s.TT101);}],['outdoor_RH_pct',function(){return r2(m.s.MT101);}],['fresh_air_m3h',function(){return r2(m.s.FT101);}],
   ['fresh_off_Cu_core_T_C',function(){return r2(m.s.TT109);}],['after_preheat_T_C',function(){return r2(m.s.TT103);}],['after_cooling_coil_T_C',function(){return r2(m.s.TT104);}],
   ['coil_SP_C',function(){return r2(m.coilSP);}],['supply_T_C',function(){return r2(m.s.TT105);}],['supply_SP_C',function(){return r2(m.supSP);}],
@@ -3481,7 +3478,7 @@ var LOGMETA={
   room_pressure_SP_Pa:['Room pressure set point','Pa','a'],HEPA_dP_Pa:['PDT-102 HEPA ΔP','Pa','a'],
   room_particles_per_m3:['PT-101 room particles ≥0.5 µm','/m³','c'],fill_point_particles_per_m3:['PT-101 fill-point particles ≥0.5 µm','/m³','c'],
   PT102_exhaust_particles_per_m3:['PT-102 exhaust particles ≥0.5 µm','/m³','c'],PT102_trip_per_m3:['PT-102 trip level','/m³','c'],PT102_reset_per_m3:['PT-102 reset level','/m³','c'],
-  DV101_pct:['DV-101 position (100 = outer HEPA)','%','c'],
+  DV101_pct:['DV-101 position (100 = bypass)','%','c'],
   supply_fan_pct:['FAN-102 supply fan','%','u'],fresh_fan_pct:['FAN-101 fresh-air fan','%','u'],exhaust_fan_pct:['FAN-103 exhaust fan','%','u'],
   compressor_pct:['CMP-101 air-pump compressor','%','u'],reheat_pct:['HTR-101 reheat','%','u'],
   Cu_core_heat_W:['Heat moved by the Cu core','W','e'],air_pump_COP:['Air-pump COP / EER','–','e'],power_W:['Electrical power, this rig','W','e'],

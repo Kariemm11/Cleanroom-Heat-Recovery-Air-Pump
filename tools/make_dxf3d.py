@@ -19,7 +19,7 @@ import sys
 import ezdxf
 
 PLANT = ["AHU", "Heat-recovery air-pump unit", "Fresh-air compressor",
-         "Exhaust safety: PT-102 + DV-101 + outer HEPA", "Ductwork"]
+         "Exhaust safety: PT-102 + DV-101 + FAN-103B bypass", "Ductwork"]
 LAYER_ACI = [8, 1, 3, 5, 4, 6, 2, 30, 140, 200]
 
 

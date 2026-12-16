@@ -51,7 +51,7 @@ constexpr int PIN_FAN101_PWM = 38, PIN_FAN101_TACH = 10;   // fresh-air compress
 constexpr int PIN_FAN102_PWM = 39, PIN_FAN102_TACH = 11;   // supply fan
 constexpr int PIN_FAN103_PWM = 40, PIN_FAN103_TACH = 12;   // exhaust fans FAN-103 / FAN-103B, one PWM; DV-101's end switch powers the fan of the open path
 constexpr int PIN_DV101 = 21;                              // DV-101 diverter actuator MOSFET: high = energised = exhaust to the air pump;
-                                                           // low / no power = spring return to the outer BIBO HEPA (fail-safe)
+                                                           // low / no power = spring return to the FAN-103B bypass (fail-safe)
 constexpr int PIN_CMP101 = 41;                             // compressor speed: PWM → RC → LM358 ×1.5 → 0–5 V
 constexpr int PIN_RV101 = 42;                              // 4-way valve coil MOSFET (high = cooling)
 constexpr int PIN_EEV_STEP = 13, PIN_EEV_DIR = 14;         // DRV8825 (EN tied low, SLEEP/RESET high)

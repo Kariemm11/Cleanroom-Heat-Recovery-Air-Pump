@@ -26,7 +26,7 @@ function run(season, over = {}) {
   if (over.S) Object.assign(m.P[season], over.S);
   if (over.P) Object.assign(m.P, over.P);
   if (over.rec === false) m.recovery = false;
-  if (over.div) { m.loops.L3.man = true; m.loops.L3.mv = 1; }                              // exhaust held on the HEPA bypass
+  if (over.div) { m.loops.L3.man = true; m.loops.L3.mv = 1; }                              // exhaust held on the bypass
   for (let i = 0; i < 144000; i++) R.step(m, 0.05);         // 2 simulated hours (the L8 room loop settles in ≈ 40 min), 50 ms steps
   return { m, a: { ...m.a }, pw: { ...m.pw }, kpi: { ...m.kpi }, s: { ...m.s }, act: { ...m.act },
     Qrh: m.x.Qrh, Qph: m.x.Qph, Qcc: m.x.Qcc, coilSP: m.coilSP, fh: m.fh, alarms: m.alarms.map((x) => x.id) };
@@ -38,7 +38,7 @@ const CASES = {
   sumBase: run("summer", { rec: false }),
   winX: run("winter", { S: { oat: -10, orh: 80 } }),
   sumX: run("summer", { S: { oat: 42, orh: 35 } }),
-  winDiv: run("winter", { div: true }),                       // DV-101 thrown: exhaust through the outer HEPA
+  winDiv: run("winter", { div: true }),                       // DV-101 thrown: exhaust through the FAN-103B bypass
   sumDiv: run("summer", { div: true }),
 };
 /* a powder release at the filler: 1e7 particles/min for 60 s, then watch PT-102 and DV-101 */
@@ -133,7 +133,7 @@ addRect("Exhaust collector C (right wall, behind the operator)", Qret / 3, 0.6, 
 addRect("Exhaust main: clean room → DV-101", Qex, 0.4, "collector tee K 0.4");
 addRect("Exhaust: DV-101 → air-pump unit (Cu core)", Qex, 0.3, "normal path");
 addRect("Exhaust: air-pump unit → roof stack", Qex, 0.6, "to the common stack, tee K 0.6");
-addRect("HEPA bypass: DV-101 → outer BIBO HEPA", CASES.winDiv.a.Qex, 0.6, "only when DV-101 is thrown");
+addRect("Exhaust bypass: DV-101 → FAN-103B", CASES.winDiv.a.Qex, 0.6, "only when DV-101 is thrown");
 addRect("Bypass discharge: FAN-103B → roof stack", CASES.winDiv.a.Qex, 1.5, "common stack: exit + rain cap K 1.5");
 const DK = Object.fromEntries(ducts.map((d) => [d.name, d]));
 const dpOf = (prefix) => ducts.filter((d) => d.name.startsWith(prefix)).reduce((s, d) => s + d.dp, 0);
@@ -159,7 +159,6 @@ const COMP = {
   atten: { clean: 8, note: "attenuator" },
   diff: { clean: 3.0 * RHO * Math.pow(D.Qsup / 2 / 3600 / (Math.PI * 0.025 * 0.025 / 4), 2) / 2, note: "neck Ø25 mm, K 3.0" },
   bibo: { clean: 120, final: 450, note: "H14 BIBO terminal (supply or exhaust)" },
-  outer: { clean: 120, final: 450, note: "outer BIBO H14 (police filter)" },
   face: { clean: 3, note: "perforated face screen" },
   cap: { clean: 6, note: "rain cap" },
   bdd: { clean: 5, note: "backdraft damper, open" },
@@ -196,10 +195,10 @@ const exPath = budget([
   ["Cu plate core, exhaust side", COMP.hrCore], ["Exhaust-air coil", COMP.exCoil], ["Exhaust duct to the roof stack", dpOf("Exhaust: air-pump unit")],
   ["Backdraft damper", COMP.bdd], ["Common stack + rain cap", COMP.cap], ["Less: clean-room pressure", -pRoom],
 ]);
-// FAN-103B, HEPA bypass: room (+ΔP) → BIBO exhaust terminal → DV-101 → outer BIBO HEPA → outdoors
+// FAN-103B, exhaust bypass: room (+ΔP) → BIBO exhaust terminal → DV-101 → FAN-103B → outdoors (no second filter)
 const bypPath = budget([
   ["H14 BIBO exhaust terminal", COMP.bibo], ["Exhaust collectors C + B (duct, index run from terminal 3)", dpOf("Exhaust collector C") + dpOf("Exhaust collector B")], ["Exhaust main (duct)", dpOf("Exhaust main")],
-  ["DV-101 (open to the bypass)", COMP.dv], ["HEPA bypass (duct)", dpOf("HEPA bypass")], ["Outer BIBO HEPA (H14)", COMP.outer],
+  ["DV-101 (open to the bypass)", COMP.dv], ["Exhaust bypass (duct)", dpOf("Exhaust bypass")],
   ["Backdraft damper", COMP.bdd], ["Bypass discharge + common stack (duct)", dpOf("Bypass discharge")], ["Rain cap", COMP.cap], ["Less: clean-room pressure", -pRoom],
 ]);
 
@@ -283,8 +282,8 @@ P("FAN-101 and the exhaust fans: flow follows speed, with a first-order lag (τ 
 P("```\nQ_fan = Q_max · u          P_fan = P_idle + P_max · u³          (Q ∝ n, ΔP ∝ n², P ∝ n³)\n```");
 P("**FAN-102 supply fan** runs on its own curve against the supply system curve, so its speed, pressure rise (PDT-106) and power follow the filter loading. Every component of §12 is scaled from its design pressure drop at 6 m³/h (filter media ∝ Q^1.6, coils ∝ Q^1.8, ducts, eliminator, attenuator and screens ∝ Q²); the filters sit between their clean and final values by the filter loading L (0 … 1):");
 P("```\nfan curve        Δp_fan = p₀ · (u² − (Q / Q_free)²)            p₀ = " + R.HW.sfP0 + " Pa, Q_free = " + R.HW.sfQ + " m³/h\nsystem curve     Δp_sys(Q) = Σ Δp_i,design · (Q/6)^n_i + ΔP_room      Δp_filter,design = Δp_clean + L · (Δp_final − Δp_clean)\noperating point  Δp_fan(Q, u) = Δp_sys(Q)   (solved by bisection; lag τ = 1.2 s)\npower (ISO 5801) P_sf = P_idle + Q · Δp_fan / η      η = " + R.HW.sfEta + ", P_idle = " + R.HW.sfIdle + " W\n```");
-P("**100 % fresh air, once through.** The rig handles hazardous material, so nothing is recirculated: there is no mixing box, no recirculation damper and no exhaust air inside the AHU. Every m³ supplied is fresh air, and every m³ exhausted leaves through the air-pump unit's Cu plate core (or, when contaminated, through the outer HEPA):");
-P("```\nQ_fa = Q_sup              f = Q_fa / Q_sup = 1              Q_rec = 0\nQ_ex = Q_sup − Q_leak      (the room pressure set point decides Q_leak)\nQ_core = Q_ex (DV-101 to the air pump)      Q_bypass = Q_ex (DV-101 to the outer HEPA)\n```");
+P("**100 % fresh air, once through.** The rig handles hazardous material, so nothing is recirculated: there is no mixing box, no recirculation damper and no exhaust air inside the AHU. Every m³ supplied is fresh air, and every m³ exhausted leaves through the air-pump unit's Cu plate core (or, when contaminated, through the FAN-103B bypass):");
+P("```\nQ_fa = Q_sup              f = Q_fa / Q_sup = 1              Q_rec = 0\nQ_ex = Q_sup − Q_leak      (the room pressure set point decides Q_leak)\nQ_core = Q_ex (DV-101 to the air pump)      Q_bypass = Q_ex (DV-101 to the bypass)\n```");
 P("FAN-101 and FAN-102 are in series. FAN-102 (L1) sets the supply flow; FAN-101 (L2) keeps the fresh-air header balanced, i.e. it makes FT-101 equal FT-102, so the supply fan does not have to pull the fresh air through the Cu core and filters on its own.");
 P("Heat-capacity rate of an air stream: `C = Q · ρ · c_p / 3600` [W/K], with Q in m³/h. At the " + f1(D.Qsup) + " m³/h design supply, C_sup = " + f3(D.Qsup * RHO * CP / 3600) + " W/K.");
 P();
@@ -326,7 +325,7 @@ P("**Frost limit (winter).** The evaporator may not cool the exhaust below −3 
 P("```\nQ_ev,max = C_ex · (R₂ + 3)          Q_cond,max = Q_ev,max · COP / (COP − 1)          (alarm A05 when capped)\n```");
 P("**Summer heat rejection.** The exhaust stream takes the rejected heat until it reaches 45 °C, and an outdoor condenser takes the rest. 30 % of (Q_cc + W) is available as free desuperheater reheat:");
 P("```\nQ_rej = Q_cc + W − Q_dsh,used          Q_air,max = C_ex · (45 − R₂)          Q_out = max(0, Q_rej − Q_air,max)\n```");
-P("**Exhaust on the HEPA bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer it is locked out too: its exhaust-side coil (the condenser in summer) has no air to reject the heat to, so the supply follows the outdoor air until the exhaust is clean again.");
+P("**Exhaust on the bypass (DV-101 thrown).** No exhaust air reaches the core or the exhaust-air coil. In winter the evaporator has no heat source, so the compressor is **locked out** and only the PTC reheat heats. In summer it is locked out too: its exhaust-side coil (the condenser in summer) has no air to reject the heat to, so the supply follows the outdoor air until the exhaust is clean again.");
 P();
 
 /* 7 */
@@ -344,10 +343,10 @@ P();
 P("**Air changes per hour.** ACH divides by the room *volume*. A rate per hour needs volume; dividing by floor area would give a velocity (m/h), not air changes:");
 P("```\nACH = Q_sup / V_room = " + f1(D.Qsup) + " / " + f3(R.ROOM.V) + " = " + f1(D.Qsup / R.ROOM.V) + " /h\n```");
 P("**Airborne particles** (≥0.5 µm, well-mixed room):");
-P("```\nV · dC/dt = Q_sup·C_sup + Q_in·C_lab + G − Q_out·C          Q_out = Q_sup + Q_in\nC_sup = 0.9·C_oa · (1 − η_bag) · (1 − η_H13) · (1 − η_H14)     η_bag = 0.64,  η_H13 = η_H14 = 0.99995 at 0.5 µm\n        (100 % fresh air: AHU bag + H13 HEPA, then the H14 bag-in/bag-out terminal)\nQ_in = max(0, −Q_leak) + 0.08·exp(−ΔP/3 Pa)\nsteady state:  C* = (Q_sup·C_sup + Q_in·C_lab + G) / Q_out\nfill point (LAF first air):  C_A = C_sup + (1 − κ)·C + 250,   κ = 0.99 · min(1, Q_sup / (0.6·Q_set))\nrecovery to 1 % (100:1):  t = ln(100) / ACH = 4.6 / ACH  [h]\nexhaust after the H14 BIBO exhaust terminals (PT-102):  C_ex = C · (1 − η_H14)   (a leaking terminal: C · 0.02)\nto atmosphere:  C_dis = C_ex (to the air pump)   or   C_ex · (1 − η_H14,outer) (HEPA bypass)\n```");
+P("```\nV · dC/dt = Q_sup·C_sup + Q_in·C_lab + G − Q_out·C          Q_out = Q_sup + Q_in\nC_sup = 0.9·C_oa · (1 − η_bag) · (1 − η_H13) · (1 − η_H14)     η_bag = 0.64,  η_H13 = η_H14 = 0.99995 at 0.5 µm\n        (100 % fresh air: AHU bag + H13 HEPA, then the H14 bag-in/bag-out terminal)\nQ_in = max(0, −Q_leak) + 0.08·exp(−ΔP/3 Pa)\nsteady state:  C* = (Q_sup·C_sup + Q_in·C_lab + G) / Q_out\nfill point (LAF first air):  C_A = C_sup + (1 − κ)·C + 250,   κ = 0.99 · min(1, Q_sup / (0.6·Q_set))\nrecovery to 1 % (100:1):  t = ln(100) / ACH = 4.6 / ACH  [h]\nexhaust after the H14 BIBO exhaust terminals (PT-102):  C_ex = C · (1 − η_H14)   (a leaking terminal: C · 0.02)\nto atmosphere:  C_dis = C_ex (to the air pump, or on the bypass: already H14-filtered at the terminals)\n```");
 const G = W.m.P.gen * 60;
-P("**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above " + f0(W.m.P.pxTrip) + " /m³ for 5 s, DV-101 throws to the outer BIBO HEPA; it returns to the air pump only after 60 s below " + f0(W.m.P.pxReset) + " /m³. Normal running gives C_ex ≈ " + f1(W.a.Cexh) + " /m³. Test case, a powder release at the filler of " + sig(REL.gen) + " particles/min for 60 s: the room peaks at " + sig(REL.peakRoom, 2) + " /m³ and PT-102 at " + f0(REL.peakPx) + " /m³; DV-101 throws " + f0(REL.tTrip) + " s after the start and the exhaust returns to the air pump after " + f1(REL.tBack / 60) + " min. While diverted, the discharge passes two H14 stages (terminal + outer). ");
-P("**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B after the outer HEPA, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ " + f0(Math.hypot(-50 - (-7.5), 22.6 - 58.6, -14 - 10) * 10) + " mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.");
+P("**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above " + f0(W.m.P.pxTrip) + " /m³ for 5 s, DV-101 throws to the FAN-103B bypass; it returns to the air pump only after 60 s below " + f0(W.m.P.pxReset) + " /m³. Normal running gives C_ex ≈ " + f1(W.a.Cexh) + " /m³. Test case, a powder release at the filler of " + sig(REL.gen) + " particles/min for 60 s: the room peaks at " + sig(REL.peakRoom, 2) + " /m³ and PT-102 at " + f0(REL.peakPx) + " /m³; DV-101 throws " + f0(REL.tTrip) + " s after the start and the exhaust returns to the air pump after " + f1(REL.tBack / 60) + " min. While diverted, the discharge has passed one H14 stage (the BIBO exhaust terminal) and never touches the Cu core, so nothing can cross into the fresh air. ");
+P("**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B on the bypass, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ " + f0(Math.hypot(-50 - (-7.5), 22.6 - 58.6, -14 - 10) * 10) + " mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.");
 P();
 P("Default shedding G = " + f0(W.m.P.gen) + " /min = " + f0(G) + " /h. So C* ≈ G / Q_sup = " + f0(G / D.Qsup) + " /m³ (Grade B in operation, limit 352 000). The model gives " + f0(W.a.Cp) + " /m³ in the room and " + f0(W.a.CA) + " /m³ at the fill point (Grade A limit 3 520). Recovery 100:1 takes " + f1(4.6 / (D.Qsup / R.ROOM.V) * 60) + " min. EU GMP Annex 1 guides 15–20 min.");
 P();
@@ -370,7 +369,7 @@ tbl(["Loop", "PV → MV", "Error (normalised)", "K_p", "T_i (s)", "Output limits
 ]);
 P("**Sequencing and interlocks:**");
 P("- Airflow proving: `FT102 > 0.25·Q_set and FT102 > 0.5 m³/h`. Without it the compressor and the PTC stay off, and the integrators of L4 and L5 are held at ≤ 0.");
-P("- L3 is not a PI loop: it is a two-position switch with a time delay and a hold. A missing PT-102 reading counts as contaminated. DV-101 is **spring return**: with RUN off, a controller fault or a power cut it rests on the HEPA bypass (fail-safe), and the start-up begins there until the exhaust has been clean for 60 s.");
+P("- L3 is not a PI loop: it is a two-position switch with a time delay and a hold. A missing PT-102 reading counts as contaminated. DV-101 is **spring return**: with RUN off, a controller fault or a power cut it rests on the bypass (fail-safe), and the start-up begins there until the exhaust has been clean for 60 s.");
 P("- Exhaust diverted, either season: the compressor is locked out, because its exhaust-side coil (evaporator in winter, condenser in summer) has no air, and L4's integrator is held at ≤ 0.");
 P("- Summer dehumidification: `T_coil,set = T_coil,set,0 − 6 K · u_L6` (cooling-coil reset).");
 P("- Fan heat: FAN-102 warms the air after the coils (" + f1(W.fh) + " K learnt at the clean winter design point, more when the filters load). The controller learns it from what it measures and aims the coil that much lower: `ΔT_fan ← TT105 − T_coil,PV` (lag τ = 60 s, only while the reheat is off), `T_coil,set = min(T_coil,set,0 − reset, T_sup,set − ΔT_fan − (summer ? 0.5 : 0))`.");
@@ -380,7 +379,7 @@ P();
 tbl(["Alarm", "Condition", "Delay (s)", "Severity"], [
   ["A01", "FT-102 < 0.8 · Q_set", 20, "serious"], ["A02", "PDT-101 < 5 Pa", 25, "serious"], ["A03", "PDT-101 > 40 Pa", 15, "warning"],
   ["A04", "MT-106 > RH_limit + 10 % (high only: there is no humidifier)", 120, "warning"], ["A05", "evaporator at the frost limit (winter, recovery on)", 30, "warning"],
-  ["A06", "PT-102 > trip level: exhaust diverted to the outer BIBO HEPA", 5, "serious"],
+  ["A06", "PT-102 > trip level: exhaust diverted to the FAN-103B bypass", 5, "serious"],
   ["A07", "|TT-105 − T_sup,set| > 2 K", 90, "warning"], ["A08", "ACH < 20 /h", 30, "warning"], ["A09", "PDT-102 > 450 Pa (H13 HEPA final filter)", 10, "warning"],
   ["A10", "room ≥0.5 µm > 70 % of 352 000 /m³", 60, "warning"], ["A11", "room ≥0.5 µm > 352 000 /m³", 30, "serious"], ["A12", "fill point ≥0.5 µm > 3 520 /m³", 30, "serious"],
   ["A15", "PDT-103 > 150 Pa (pre-filter final)", 10, "warning"], ["A16", "PDT-104 > 150 Pa (panel filter final)", 10, "warning"],
@@ -437,7 +436,7 @@ tbl(["Season", "Recovery on (W)", "Baseline test (W)", "Measured saving", "Twin'
 P("The twin matches the baseline test within " + f1(Math.max(Math.abs(W.pw.base - WB.pw.total), Math.abs(S.pw.base - SB.pw.total))) + " W. In summer the baseline coil sees outdoor air, not air pre-cooled by the Cu core: while the RH limit holds the coil (wet coil), the same moisture removal needs the same surface temperature, so with the bypass factor the baseline air leaves the coil BF·(T_mb − TT109) warmer and needs that much less reheat. Taking the recovery run's coil leaving temperature and reheat as the baseline's would overstate the baseline by ≈ 3 W (≈ 6 %) at the summer design point.");
 P();
 const WD = CASES.winDiv, SD = CASES.sumDiv;
-P("**Exhaust held on the HEPA bypass** (DV-101 thrown, e.g. after a release): winter supply " + f1(WD.a.sup) + " °C with " + f1(WD.pw.total) + " W (compressor locked out, PTC only" + (WD.alarms.length ? "; alarms " + WD.alarms.join(", ") : "") + "); summer supply " + f1(SD.a.sup) + " °C with " + f1(SD.pw.total) + " W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.");
+P("**Exhaust held on the bypass** (DV-101 thrown, e.g. after a release): winter supply " + f1(WD.a.sup) + " °C with " + f1(WD.pw.total) + " W (compressor locked out, PTC only" + (WD.alarms.length ? "; alarms " + WD.alarms.join(", ") : "") + "); summer supply " + f1(SD.a.sup) + " °C with " + f1(SD.pw.total) + " W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.");
 P();
 P(WX.alarms.indexOf("A05") < 0 ? "At −10 °C the evaporator stays above its frost limit in the model, so no defrost is needed at this condition. Check it on the rig with TT-108 (frost forms on a coil surface below 0 °C and below the exhaust dew point); for colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min) or electric pre-heat of the exhaust." : "At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at " + f1(WX.a.ph) + " °C instead of " + f1(WX.m.P.winter.coil) + " °C, and the PTC reheat makes up the difference (" + f1(WX.Qrh) + " W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.");
 P();
@@ -474,12 +473,12 @@ function budTable(title, b, Q) {
 budTable("FAN-102 supply fan: AHU inlet (0 Pa, held by FAN-101) → BIBO terminals → clean room", supPath, D.Qsup);
 budTable("FAN-101 fresh-air compressor: lab → Cu core → AHU inlet", faPath, D.Qfa);
 budTable("FAN-103 exhaust fan (normal): clean room → BIBO exhaust terminal → Cu core → outdoors", exPath, D.Qex);
-budTable("FAN-103B exhaust fan (HEPA bypass): clean room → BIBO exhaust terminal → outer BIBO HEPA → roof stack", bypPath, CASES.winDiv.a.Qex);
+budTable("FAN-103B exhaust fan (bypass): clean room → BIBO exhaust terminal → DV-101 → FAN-103B → roof stack", bypPath, CASES.winDiv.a.Qex);
 tbl(["Fan", "Duty point (mid-life)", "Must also reach (final, full speed)", "Selection"], [
   ["FAN-102 supply", f2(D.Qsup) + " m³/h at " + f0(supPath.mid) + " Pa", f2(D.Qsup) + " m³/h at " + f0(supPath.final) + " Pa", "24 V DC centrifugal (radial) blower, PWM + tach. Shut-off pressure ≥ " + f0(supPath.final * 1.25) + " Pa, free air ≥ " + R.HW.sfQ + " m³/h"],
   ["FAN-101 fresh-air compressor", f2(D.Qfa) + " m³/h at " + f0(faPath.mid) + " Pa", f2(D.Qfa) + " m³/h at " + f0(faPath.final) + " Pa", "24 V DC centrifugal blower, PWM + tach. Shut-off ≥ " + f0(faPath.final * 1.25) + " Pa, free air ≥ " + R.HW.faQ + " m³/h"],
   ["FAN-103 exhaust (air-pump unit)", f2(D.Qex) + " m³/h at " + f0(exPath.mid) + " Pa", f2(D.Qex) + " m³/h at " + f0(exPath.final) + " Pa", "24 V DC blower ≥ " + f0(exPath.final * 1.25) + " Pa shut-off, PWM + tach"],
-  ["FAN-103B exhaust (outer HEPA)", f2(CASES.winDiv.a.Qex) + " m³/h at " + f0(bypPath.mid) + " Pa", f2(CASES.winDiv.a.Qex) + " m³/h at " + f0(bypPath.final) + " Pa", "24 V DC blower ≥ " + f0(bypPath.final * 1.25) + " Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path"],
+  ["FAN-103B exhaust (bypass)", f2(CASES.winDiv.a.Qex) + " m³/h at " + f0(bypPath.mid) + " Pa", f2(CASES.winDiv.a.Qex) + " m³/h at " + f0(bypPath.final) + " Pa", "24 V DC blower ≥ " + f0(bypPath.final * 1.25) + " Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path"],
 ]);
 const lowFinal = supPath.final - (COMP.panel.final - 100) - (COMP.bag.final - 160) - (COMP.hepa.final - 300) - (COMP.bibo.final - 300);
 P("The supply path is the hardest duty, because four filter stages are in series (panel, bag, H13 and the H14 BIBO terminal). If the blower you find cannot reach " + f0(supPath.final) + " Pa, change the filters earlier: panel at 100 Pa, bag at 160 Pa, both HEPAs at 300 Pa (set the A09 limit to 300). That brings the final point down to **" + f0(lowFinal) + " Pa**, which 75–97 mm high-pressure 24 V blowers can reach. Read each BIBO terminal's ΔP on its gauge port at every filter check.");
@@ -495,7 +494,7 @@ const dvR = ductRec["Exhaust main: clean room → DV-101"], dvA = dvR.w / 100 * 
 const TaDV = dpDV * dvA * dvChord / 4, TsDV = 5 * dvA * 2, TreqDV = TaDV + TsDV + 0.02;
 P("**DV-101 exhaust diverter.** A two-way blade in a tee at the end of the exhaust main (section " + f1(dvR.w * 10) + " × " + f1(dvR.h * 10) + " mm). The worst close-off pressure is the higher fan path at its final point, " + f0(dpDV) + " Pa.");
 P("```\naerodynamic torque   T_a ≈ ΔP · A · c / 4 = " + f0(dpDV) + " · " + sig(dvA) + " · " + sig(dvChord) + " / 4 = " + sig(TaDV) + " N·m\nseal torque          T_s ≈ 5 N·m per m² of blade × 2 seats = " + sig(TsDV) + " N·m      linkage ≈ 0.02 N·m\nrequired             T = " + sig(TreqDV) + " N·m   → with ×3 margin " + sig(TreqDV * 3) + " N·m\n```");
-P("Any 24 V **spring-return** on/off damper actuator has far more torque than this (the smallest are about 1–2 N·m). Choose one with a spring-return time ≤ 20 s and a built-in **SPDT auxiliary switch** (Belimo TF24-S class). Energised = exhaust to the air pump; de-energised (power cut, RUN off, controller fault) = spring to the outer HEPA, the safe position. The firmware drives it from GPIO21 through a logic MOSFET with a flyback diode; the auxiliary switch routes the exhaust-fan supply to FAN-103 or FAN-103B, so the fan that runs is always the one on the open path.");
+P("Any 24 V **spring-return** on/off damper actuator has far more torque than this (the smallest are about 1–2 N·m). Choose one with a spring-return time ≤ 20 s and a built-in **SPDT auxiliary switch** (Belimo TF24-S class). Energised = exhaust to the air pump; de-energised (power cut, RUN off, controller fault) = spring to the bypass, the safe position. The firmware drives it from GPIO21 through a logic MOSFET with a flyback diode; the auxiliary switch routes the exhaust-fan supply to FAN-103 or FAN-103B, so the fan that runs is always the one on the open path.");
 P();
 P("**PT-102 exhaust particle sensor.** On the exhaust main between the collector and DV-101, a few duct widths before the diverter, sampling through a short isokinetic probe. On the rig it is a third SPS30 on I²C mux channel 7 (indicative only, like PT-101). In a production plant use an ISO 21501-4 remote particle counter with a 4–20 mA or Modbus output: the trip level (" + f0(W.m.P.pxTrip) + " /m³ ≥0.5 µm) is far below what a low-cost optical sensor can resolve.");
 P();
@@ -603,7 +602,7 @@ tbl(["Part", "Drawn in the CAD", "Typical real minimum", "Build"], [
   ["EEV, filter-drier, sight glass", "on the AHU base", "EEV body ≈ Ø25 × 60 mm", "plant-room floor, in the liquid line"],
   ["Sensors (SHT31, DS18B20 probes, SDP810, D6F)", "as drawn", "fit (DS18B20 in Ø3–4 mm probes)", "fit"],
   ["PT-101 particle counter", "32 × 42 × 16 mm", "two SPS30 (41 × 41 × 12 mm each)", "enclosure ≈ 45 × 90 mm on the back wall"],
-  ["BIBO HEPA housings (3 ceiling + LAF supply, 3 exhaust, 1 outer = 8)", "as drawn", "H14 media in 3D-printed frames, PVC change bags on Ø20–40 mm rings", "fit; leak-scan every frame"],
+  ["BIBO HEPA housings (3 ceiling + LAF supply, 3 exhaust = 7)", "as drawn", "H14 media in 3D-printed frames, PVC change bags on Ø20–40 mm rings", "fit; leak-scan every frame"],
   ["DV-101 actuator", "18 × 18 × 13 mm", "spring-return actuators ≈ 60 × 100 × 60 mm", "**mount beside the duct**, shaft through the duct wall"],
 ]);
 P("The plant room is about 490 × 490 × 490 mm and the AHU fills only part of it, so all of these fit beside it without changing the AHU's shape.");

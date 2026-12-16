@@ -13,8 +13,8 @@ Item,Qty,Description,Example part / type,Where,Notes
 12,1,Impulse tubing + taps,silicone tube ≈ 3 m (ID to suit the sensor barbs); 9 barbed taps; 2 barbed tees,AHU casing (PDT-102 … PDT-106) and supply riser (PDT-107),"taps up- and downstream of the pre-filter, panel, bag and H13 filters, at the FAN-102 inlet and outlet, and one on the riser; a tee where one tap serves two transmitters (pre/panel, panel/bag); PDT-107 − port open to the plant room"
 13,1,Supply fan,24 V DC high-pressure centrifugal blower; PWM + tach,in line with the supply boot,≥ 18 m³/h free air; shut-off ≥ 1.4 kPa (see calc §12)
 14,1,Fresh-air compressor,24 V DC centrifugal blower; PWM + tach,plant-room wall bracket,≥ 12 m³/h; shut-off ≥ 0.35 kPa
-15,2,Exhaust fans,24 V DC blowers; PWM + tach,FAN-103 air-pump unit exhaust; FAN-103B after the outer BIBO HEPA,"≥ 0.9 / 1.2 kPa shut-off (calc §12); one PWM, DV-101 end switch picks the fan"
-16,1,Exhaust diverter actuator,24 V spring-return on/off damper actuator with SPDT aux switch (Belimo TF24-S class),DV-101 on the exhaust main,needed ≈ 0.03 N·m; spring return ≤ 20 s; fail-safe = HEPA bypass
+15,2,Exhaust fans,24 V DC blowers; PWM + tach,FAN-103 air-pump unit exhaust; FAN-103B on the bypass,"≥ 0.9 / 0.7 kPa shut-off (calc §12); one PWM, DV-101 end switch picks the fan"
+16,1,Exhaust diverter actuator,24 V spring-return on/off damper actuator with SPDT aux switch (Belimo TF24-S class),DV-101 on the exhaust main,needed ≈ 0.03 N·m; spring return ≤ 20 s; fail-safe = bypass
 17,1,Refrigerant compressor + driver,24 V DC miniature rotary compressor with inverter driver (0–5 V speed input),plant-room floor beside the AHU,≥ 90 W cooling at Te 5 °C / Tc 50 °C; confirm refrigerant (R32) with supplier
 18,1,4-way reversing valve,miniature 4-way valve; 24 V DC coil,refrigerant circuit,switch only with the compressor stopped
 19,1,Electronic expansion valve,miniature bipolar stepper EEV (≈ 500 steps),liquid line,capillary + EEV trim recommended (calc §13)
@@ -36,5 +36,5 @@ Item,Qty,Description,Example part / type,Where,Notes
 35,1,Main PCB,2-layer FR4 1.6 mm 1 oz; ≈ 180 × 120 mm,back wall of the plant room,traces per calc §15
 36,1,AHU sensor-hub PCB,"2-layer FR4 1.6 mm, ≈ 60 × 40 mm; mux 2 (item 2) on headers; JST-XH ×7 (H-IN from J25, H0–H5); 2.2 k ×12 (ch0–ch5 pull-ups)","AHU casing (plant-room side), beside the ΔP transmitters","ch6/ch7 spare (H6, H7 not fitted); keep the J25 strip under 0.5 m"
 37,1,R32 mechanical set (no PCB connection),liquid receiver ≥ 15 cm³; suction accumulator ≥ 20 cm³; bi-flow filter-drier; sight glass with moisture indicator; 2 Schrader charging valves; 1/8 in + 3/16 in copper tube,plant-room floor,charged by a certified technician (≈ 40 g; weigh in)
-38,8,HEPA filter media + BIBO change bags,H14 glass-fibre media in 3D-printed frames; PVC change bags on Ø20–40 mm rings,"3 ceiling terminals, LAF hood, 3 exhaust terminals, outer HEPA","mechanical, no PCB connection; leak-scan every frame"
+38,7,HEPA filter media + BIBO change bags,H14 glass-fibre media in 3D-printed frames; PVC change bags on Ø20–40 mm rings,"3 ceiling terminals, LAF hood, 3 exhaust terminals","mechanical, no PCB connection; leak-scan every frame"
 39,1,Cu plate core,"copper Cu-ETP plates 0.3 mm, gap 2 mm, ≈ 66 mm cube; both faces Ra ≤ 0.8 µm; edges folded + sealed",air-pump unit,mechanical; check Ra with a profilometer (calc §4)

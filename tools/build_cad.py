@@ -31,7 +31,7 @@ MM = 10.0  # cm → mm
 # the plant that works in parallel: AHU + heat-recovery air-pump unit on one R32 circuit, with the fresh-air
 # compressor, the exhaust safety train and the ducts that join them
 PLANT = ["AHU", "Heat-recovery air-pump unit", "Fresh-air compressor",
-         "Exhaust safety: PT-102 + DV-101 + outer HEPA", "Ductwork"]
+         "Exhaust safety: PT-102 + DV-101 + FAN-103B bypass", "Ductwork"]
 
 ASM_ORDER = [
     "Acrylic enclosure",
@@ -40,7 +40,7 @@ ASM_ORDER = [
     "Fresh-air compressor",
     "Ductwork",
     "Clean room",
-    "Exhaust safety: PT-102 + DV-101 + outer HEPA",
+    "Exhaust safety: PT-102 + DV-101 + FAN-103B bypass",
     "Controls and HMI",
     "PCB wiring harness",
 ]

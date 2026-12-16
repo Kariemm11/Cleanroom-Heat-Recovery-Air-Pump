@@ -100,27 +100,27 @@ int main() {
           "6 K fan heat: learnt %.2f K, coil SP %.2f C, supply %.2f C (A07 %d)", c.fh, c.k.coilSP, m.TT105, c.alarm[rig::A07]);
   }
 
-  // --- contaminated exhaust: PT-102 high → DV-101 to the outer HEPA within 5 s + stroke, A06, the
+  // --- contaminated exhaust: PT-102 high → DV-101 to the bypass within 5 s + stroke, A06, the
   //     compressor stops in winter; back to the air pump only after 60 s clean
   {
     rig::Controller c; Plant p; rig::Measured m;
     runFor(c, p, m, 600, true);
     p.px = 5000;
     runFor(c, p, m, 20, true);
-    CHECK(c.diverted && c.u.dv > 0.99f, "DV-101 on the HEPA bypass (dv %.2f)", c.u.dv);
+    CHECK(c.diverted && c.u.dv > 0.99f, "DV-101 on the bypass (dv %.2f)", c.u.dv);
     CHECK(c.alarm[rig::A06], "A06 contaminated exhaust raised");
     runFor(c, p, m, 30, true);
     CHECK(c.u.cmp == 0, "winter: compressor off while the exhaust bypasses the air pump (cmp %.2f)", c.u.cmp);
     p.px = 6;
     runFor(c, p, m, 40, true);
-    CHECK(c.diverted, "still on the HEPA after 40 s clean (needs 60 s)");
+    CHECK(c.diverted, "still on the bypass after 40 s clean (needs 60 s)");
     runFor(c, p, m, 40, true);
     CHECK(!c.diverted && c.u.dv < 0.01f, "back to the air pump after 60 s clean (dv %.2f)", c.u.dv);
     p.px = NAN;
     runFor(c, p, m, 20, true);
     CHECK(c.diverted, "a missing PT-102 reading diverts (fail-safe)");
     c.on = false; runFor(c, p, m, 1, true);
-    CHECK(c.u.dv > 0.99f, "RUN off: DV-101 de-energised, rests on the HEPA bypass");
+    CHECK(c.u.dv > 0.99f, "RUN off: DV-101 de-energised, rests on the bypass");
   }
 
   // --- no airflow proven: compressor and PTC stay off; alarm A01 after 20 s

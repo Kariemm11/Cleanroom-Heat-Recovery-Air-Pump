@@ -42,7 +42,7 @@ struct Setpoints {
   float flow = 6.0f;          // supply airflow, m³/h (100 % fresh air, once through)
   float rh = 45.0f;           // clean-room RH limit, % (L6 dehumidifies above it in summer; winter RH floats)
   float dp = 15.0f;           // room pressure, Pa
-  float pxTrip = 1000.0f;     // PT-102 exhaust particles ≥0.5 µm that throw DV-101 to the outer HEPA, /m³
+  float pxTrip = 1000.0f;     // PT-102 exhaust particles ≥0.5 µm that throw DV-101 to the bypass, /m³
   float pxReset = 300.0f;     // … and the level it must stay below for 60 s before it goes back to the air pump
   SeasonSP winter{21, 22, 22};
   SeasonSP summer{12, 16, 21};
@@ -66,7 +66,7 @@ struct Measured {
 };
 
 // actuator commands, 0…1 (after slew limits and interlocks)
-// dv: DV-101 exhaust diverter, 0 = to the air pump (actuator energised), 1 = to the outer BIBO HEPA (spring return)
+// dv: DV-101 exhaust diverter, 0 = to the air pump (actuator energised), 1 = to the FAN-103B bypass (spring return)
 // rh: HTR-101 PTC reheat
 struct Outputs {
   float fa = 0, sf = 0, ef = 0, dv = 1, cmp = 0, rh = 0;
@@ -97,7 +97,7 @@ class Controller {
   bool alarm[ALARM_COUNT] = {};
   float alarmT[ALARM_COUNT] = {};
   bool frost = false;
-  bool diverted = true;       // DV-101 on the HEPA bypass (starts there until the exhaust is proven clean)
+  bool diverted = true;       // DV-101 on the bypass (starts there until the exhaust is proven clean)
   float fh = 0;               // learnt fan heat, K: FAN-102 (after the coils) warms the air between the coil sensor and TT-105
 
   Controller();

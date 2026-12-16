@@ -8,8 +8,8 @@
      → panel filter → bag filter → pre-heat coil → cooling coil → reheat coil → supply fan → H13 HEPA
      → supply riser (supply-air station: TT/MT-105, PDT-107, PT-103) → bag-in/bag-out HEPA terminals
      (3 ceiling + LAF hood) → clean room
-     clean room → BIBO HEPA exhaust terminals → PT-102 → DV-101 diverter ─┬─ Cu plate core (exhaust lane) → exhaust-air coil → FAN-103 → outdoors
-                                                                          └─ outer BIBO HEPA → FAN-103B → outdoors
+     clean room → BIBO HEPA exhaust terminals → PT-102 → DV-101 diverter ─┬─ Cu plate core (exhaust lane) → exhaust-air coil → FAN-103 → common roof stack
+                                                                          └─ outer BIBO HEPA → FAN-103B → common roof stack
 
    The copper plate core (Ra ≤ 0.8 µm) keeps the two streams apart: the exhaust only pre-cools
    (summer) or pre-heats (winter) the fresh air through the plates. If PT-102 sees particles in the

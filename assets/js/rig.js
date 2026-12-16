@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-10-3';
+var BUILD='2026-12-16-1';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -854,7 +854,7 @@ duct('Bypass discharge: FAN-103B → roof stack',[[BYP.fx-1.2,BYP.y,BYP.z],[BYP.
 flangeRing('Roof sleeve: common exhaust stack',BYP.sx,BY-TH/2,BYP.sz,0.75,'y');
 /* contaminated-exhaust protection: PT-102 watches the exhaust on its way to the air pump; if it carries
    particles (a release in the room, or a leaking exhaust-terminal filter) L3 throws DV-101 and the exhaust
-   goes through the outer BIBO HEPA (police filter) and FAN-103B to outdoors, never through the Cu core.
+   goes through the outer BIBO HEPA (police filter) and FAN-103B to the common roof stack, never through the Cu core.
    DV-101 is spring return: with no power it rests on the HEPA bypass (fail-safe). */
 var exhSafe=new THREE.Group(); exhSafe.userData.asm='Exhaust safety: PT-102 + DV-101 + outer HEPA'; rig.add(exhSafe);
 var DVBLADE;
@@ -2213,10 +2213,13 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<path class="ln lf" d="M190 110H375" stroke-dasharray="4 4" opacity=".55"/><text x="282" y="104" text-anchor="middle" class="lb">bypass (baseline)</text>'+
  /* supply */
  '<path class="ln lm" d="M400 110H880"/><path class="ln lm" d="M880 110H902V40H1060V60M972 40V60"/>'+
- /* exhaust: room → PT-102 → DV-101 → air-pump unit → outdoors; DV-101 → outer HEPA → outdoors */
- '<path class="ln lr" d="M930 196H905V205H640"/><path class="ln lr" d="M640 205H355" id="m-exa"/><path class="ln lr" d="M215 205H40" id="m-exb"/>'+
- '<path class="ln lr" d="M640 205V234H612M562 234H520" id="m-bypl"/>'+
- '<path class="flow" id="fl-f" d="M50 110H190V165H215M355 165H375V110H400"/><path class="flow" id="fl-s" d="M400 110H880H902V40H1060"/><path class="flow" id="fl-r" d="M930 196H905V205H640"/><path class="flow" id="fl-ra" d="M640 205H355M215 205H40"/><path class="flow" id="fl-rb" d="M640 205V234H612M562 234H520"/>'+
+ /* exhaust: room → PT-102 → DV-101 → air-pump unit → common stack. Contaminated case: DV-101 flips →
+    outer HEPA → FAN-103B → along the bottom → the same common stack (one outlet, one rain cap). The
+    HEPA route is always drawn: faint dashed magenta on standby, solid magenta while DV-101 is on it. */
+ '<path class="ln lr" d="M930 196H905V205H640"/><path class="ln lr" d="M640 205H355" id="m-exa"/><path class="ln lr" d="M215 205H34" id="m-exb"/>'+
+ '<path class="ln lr" d="M34 205H10"/>'+
+ '<path class="ln lc" d="M640 205V234H612M562 234H34V205" id="m-bypl"/>'+
+ '<path class="flow" id="fl-f" d="M50 110H190V165H215M355 165H375V110H400"/><path class="flow" id="fl-s" d="M400 110H880H902V40H1060"/><path class="flow" id="fl-r" d="M930 196H905V205H640"/><path class="flow" id="fl-ra" d="M640 205H355M215 205H10"/><path class="flow" id="fl-rb" d="M640 205V234H612M562 234H34V205H10"/>'+
  /* compressor */
  '<circle cx="92" cy="110" r="16" class="box"/><path d="M82 104l20 12M82 116l20-12" stroke="var(--ink-dim)" stroke-width="2"/>'+
  '<text x="92" y="146" text-anchor="middle" class="lb">FAN-101</text><text x="92" y="161" text-anchor="middle" class="val" id="m-fan101">–</text>'+
@@ -2228,8 +2231,8 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<path d="M265 160l40 40M305 160l-40 40" stroke="var(--copper,#b9712f)" stroke-width="3"/>'+
  '<rect x="238" y="194" width="12" height="22" fill="var(--refrig)" opacity=".55"/>'+
  '<text x="322" y="182" class="val" id="m-hr">–</text>'+
- '<text x="8" y="196" class="lb">Exhaust</text>'+
- '<rect class="tag" x="46" y="214" width="96" height="32" rx="4"/><text x="54" y="227" class="lb">TT-108</text><text x="54" y="241" class="val" id="m-tt108">–</text>'+
+ '<text x="8" y="184" class="lb">Exhaust</text><text x="8" y="198" class="lb">stack</text>'+
+ '<rect class="tag" x="116" y="170" width="80" height="30" rx="4"/><text x="122" y="182" class="lb">TT-108</text><text x="122" y="195" class="val" id="m-tt108">–</text>'+
  /* AHU: 100 % fresh air, no mixing box, no core */
  '<rect class="unit" x="400" y="66" width="480" height="96" rx="6"/><text x="408" y="60" class="lb">AHU · 100 % fresh air</text>'+
  '<path d="M420 96v28M428 96v28M436 96v28" stroke="var(--ink-dim)" stroke-width="2"/><text x="428" y="152" text-anchor="middle" class="lb">Filters</text>'+
@@ -2260,7 +2263,8 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<path d="M630 197l20 16M630 213l20-16" stroke="var(--ink)" stroke-width="2.5"/><text x="636" y="190" text-anchor="end" class="lb">DV-101</text>'+
  '<text x="644" y="190" text-anchor="start" class="val" id="m-dv">–</text>'+
  '<rect x="562" y="224" width="50" height="20" class="box"/><path d="M566 228l8 4-8 4 8 4M578 228l8 4-8 4 8 4M590 228l8 4-8 4 8 4" stroke="var(--ink-dim)" fill="none"/>'+
- '<text x="516" y="232" text-anchor="end" class="lb">outer HEPA</text><text x="516" y="246" text-anchor="end" class="lb">→ outdoors</text>'+
+ '<text x="556" y="250" text-anchor="end" class="lb hz" id="m-bypt">outer HEPA H14 · FAN-103B</text>'+
+ '<text x="44" y="250" class="lb hz" id="m-bypc">contaminated route → stack</text>'+
  /* clean room */
  '<rect class="box" x="930" y="60" width="172" height="150" rx="4"/>'+
  '<rect x="962" y="60" width="20" height="5" fill="var(--mix)"/><rect x="1050" y="60" width="20" height="5" fill="var(--mix)"/><rect x="1097" y="96" width="5" height="40" fill="var(--mix)"/>'+
@@ -2604,7 +2608,7 @@ var BARRIERS=[
   {t:'Material transfer through the pass box',d:'Two interlocked doors that never open together, with a UV cycle between them. The clean room is never open to the lab.'},
   {t:'People: gowning and glove ports',d:'Grade B gown: hood, goggles, mask, overshoes, sterile gloves. Hands enter the RABS only through the glove ports; no open-door interventions.'},
   {t:'Heat recovery without cross-contamination',d:''},
-  {t:'Contaminated exhaust: PT-102 → DV-101 → outer HEPA',d:'PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust goes through the outer BIBO HEPA and FAN-103B to outdoors and never through the Cu core. DV-101 is spring return, so with no power it rests on the HEPA path.'},
+  {t:'Contaminated exhaust: PT-102 → DV-101 → outer HEPA',d:'PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust goes through the outer BIBO HEPA and FAN-103B to the common roof stack and never through the Cu core; the HMI mimic shows this route in magenta while DV-101 is on it. DV-101 is spring return, so with no power it rests on the HEPA path.'},
   {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room. Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify.'}
 ];
 var LIMITS=[['A','3 520','29','3 520','29','ISO 5'],['B','3 520','29','352 000','2 930','ISO 7'],
@@ -2740,6 +2744,7 @@ function updateHMI(force){
     setText('m-pt102',kfmt(s.PT102)+' /m³'); setText('m-dv',m.act.dv>0.5?'→ outer HEPA':'→ air pump');
     var dvH=m.act.dv>0.5;                                   // DV-101 on the outer HEPA: nothing flows to the air pump
     $('m-bypl').classList.toggle('off',!dvH); $('m-exa').classList.toggle('off',dvH); $('m-exb').classList.toggle('off',dvH);
+    $('m-bypt').classList.toggle('on',dvH); $('m-bypc').classList.toggle('on',dvH);
     setText('m-ach',f1(k.ach)+' ACH'); setText('m-room',tC(s.TT106)+' · '+f0(s.MT106)+' % RH');
     setText('m-dp',sgn(s.PDT101)+' Pa'); var gr=gradeOf(s.PT101,s.PT101R5); setText('m-vol','PT-101 '+kfmt(s.PT101)+'/m³ · '+(gr.g==='—'?'> Grade C':'Grade '+gr.g));
     $('m-phc').setAttribute('opacity',String(0.2+0.8*(m.season==='winter'?m.act.cmp:0)));

@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-16-1';
+var BUILD='2026-12-16-2';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -1923,10 +1923,28 @@ var DUCTAIR={
   'HEPA bypass: DV-101 → outer BIBO HEPA':['Qbyp',1,'c','ret'],
   'Bypass discharge: FAN-103B → roof stack':['Qbyp',1,'r','ret']
 };
+var DUCTCONTAM={'Exhaust collector A (behind the partition)':1,'Exhaust collector B (behind the partition)':1,
+  'Exhaust collector C (right wall, behind the operator)':1,'Exhaust main: clean room → DV-101':1,
+  'HEPA bypass: DV-101 → outer BIBO HEPA':1,'Bypass discharge: FAN-103B → roof stack':1};
 rigDucts.children.forEach(function(d){
   var k=DUCTAIR[d.userData.part]; if(!k || !d.userData.curve) return;
   addDuctFlow(d.userData.curve,d.userData.r*0.62,k[0],k[1],k[2],k[3]);       // the rectangle's inscribed core
+  if(DUCTCONTAM[d.userData.part]){ var e=DUCTFLOW[DUCTFLOW.length-1]; e.dyn=true; e.ck0=e.ck; }
 });
+/* contaminated case: while DV-101 is on the outer HEPA the whole exhaust route (terminals → DV-101 → outer HEPA →
+   FAN-103B → stack) turns pink; in normal running it is orange, and the HEPA leg alone stays pink as the standby route */
+var CONTAMPATHS=['exA','exB','exC','exMain','exByp'], dvPink=null;
+function contamRoute(on){
+  if(on===dvPink) return; dvPink=on;
+  ALLPATHS.forEach(function(p){
+    for(var k=0;k<CONTAMPATHS.length;k++) if(p.pts===PATHS[CONTAMPATHS[k]]){
+      if(!p.ck0) p.ck0=p.ck.slice();
+      for(var i=0;i<p.ck.length;i++) p.ck[i]=on?'c':p.ck0[i];
+    }
+  });
+  DUCTFLOW.forEach(function(d){ if(d.dyn) d.ck=on?'c':d.ck0; });
+  refreshPathColors(m.a); colorRibbons(); colorDuctFlow();
+}
 function line3(pts){ var cp=new THREE.CurvePath(); for(var i=0;i<pts.length-1;i++) cp.add(new THREE.LineCurve3(W(pts[i][0],pts[i][1],pts[i][2]),W(pts[i+1][0],pts[i+1][1],pts[i+1][2]))); return cp; }
 // the straight runs that are boxes or open cylinders rather than swept ducts
 addDuctFlow(line3([[-BX-1.2,COMP.y,COMP.z],[COMP.x-2.2,COMP.y,COMP.z]]),1.15,'Qfa',1,'f','oa');                         // louvre → compressor
@@ -2213,12 +2231,13 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<path class="ln lf" d="M190 110H375" stroke-dasharray="4 4" opacity=".55"/><text x="282" y="104" text-anchor="middle" class="lb">bypass (baseline)</text>'+
  /* supply */
  '<path class="ln lm" d="M400 110H880"/><path class="ln lm" d="M880 110H902V40H1060V60M972 40V60"/>'+
- /* exhaust: room → PT-102 → DV-101 → air-pump unit → common stack. Contaminated case: DV-101 flips →
-    outer HEPA → FAN-103B → along the bottom → the same common stack (one outlet, one rain cap). The
-    HEPA route is always drawn: faint dashed magenta on standby, solid magenta while DV-101 is on it. */
- '<path class="ln lr" d="M930 196H905V205H640"/><path class="ln lr" d="M640 205H355" id="m-exa"/><path class="ln lr" d="M215 205H34" id="m-exb"/>'+
- '<path class="ln lr" d="M34 205H10"/>'+
- '<path class="ln lc" d="M640 205V234H612M562 234H34V205" id="m-bypl"/>'+
+ /* exhaust: room → exhaust HEPA (H14 BIBO terminals: all return air is filtered here) → PT-102 → DV-101 three-way valve →
+    air-pump unit → common stack. Contaminated case: DV-101 flips → outer HEPA → FAN-103B → along the bottom → the same
+    common stack (one outlet, one rain cap). The HEPA route is always drawn: grey dashed on standby, solid pink while
+    DV-101 is on it; the normal exhaust is orange. */
+ '<path class="ln lr" d="M930 196H905V205H640" id="m-exm"/><path class="ln lr" d="M640 205H355" id="m-exa"/><path class="ln lr" d="M215 205H34" id="m-exb"/>'+
+ '<path class="ln lr" d="M34 205H10" id="m-stk"/>'+
+ '<path class="ln lc off" d="M640 205V234H612M562 234H34V205" id="m-bypl"/>'+
  '<path class="flow" id="fl-f" d="M50 110H190V165H215M355 165H375V110H400"/><path class="flow" id="fl-s" d="M400 110H880H902V40H1060"/><path class="flow" id="fl-r" d="M930 196H905V205H640"/><path class="flow" id="fl-ra" d="M640 205H355M215 205H10"/><path class="flow" id="fl-rb" d="M640 205V234H612M562 234H34V205H10"/>'+
  /* compressor */
  '<circle cx="92" cy="110" r="16" class="box"/><path d="M82 104l20 12M82 116l20-12" stroke="var(--ink-dim)" stroke-width="2"/>'+
@@ -2258,13 +2277,26 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<text x="716" y="50" class="lb">supply-air station (riser)</text>'+
  '<rect class="tag" x="910" y="4" width="84" height="30" rx="4"/><text x="918" y="16" class="lb">FT-102</text><text x="918" y="29" class="val" id="m-ft102">–</text>'+
  /* exhaust safety: PT-102, DV-101, outer BIBO HEPA */
- '<rect class="tag" x="790" y="214" width="108" height="32" rx="4" id="m-pt102b"/><text x="798" y="227" class="lb">PT-102 exhaust</text><text x="798" y="241" class="val" id="m-pt102">–</text>'+
- '<rect class="tag" x="680" y="214" width="96" height="32" rx="4"/><text x="688" y="227" class="lb">TT-107 exhaust</text><text x="688" y="241" class="val" id="m-tt107">–</text>'+
- '<path d="M630 197l20 16M630 213l20-16" stroke="var(--ink)" stroke-width="2.5"/><text x="636" y="190" text-anchor="end" class="lb">DV-101</text>'+
+ '<rect class="tag" x="790" y="219" width="108" height="32" rx="4" id="m-pt102b"/><text x="798" y="232" class="lb">PT-102 exhaust</text><text x="798" y="246" class="val" id="m-pt102">–</text>'+
+ '<rect class="tag" x="680" y="219" width="96" height="32" rx="4"/><text x="688" y="232" class="lb">TT-107 exhaust</text><text x="688" y="246" class="val" id="m-tt107">–</text>'+
+ /* exhaust HEPA before DV-101: every bit of return air is filtered (H14) before it reaches the air pump or, if
+    contaminated, goes out through the outer HEPA */
+ '<rect x="846" y="196" width="48" height="18" class="box"/><path d="M850 199l8 4-8 4 8 4M862 199l8 4-8 4 8 4M874 199l8 4-8 4 8 4" stroke="var(--ink-dim)" fill="none"/>'+
+ '<text x="870" y="190" text-anchor="middle" class="lb">Exhaust H14</text>'+
+ /* DV-101 three-way valve: inlet from the room (right), port to the Cu core (left), port to the outer HEPA (down).
+    Open ports carry the stream colour, the shut port is solid grey; the vane flips from the core port to the HEPA port. */
+ '<path class="vp n" id="m-v3i" d="M654 196L654 214L640 205Z"/><path class="vp n" id="m-v3a" d="M626 196L626 214L640 205Z"/>'+
+ '<path class="vp x" id="m-v3b" d="M631 220L649 220L640 205Z"/>'+
+ '<line x1="640" y1="205" x2="652" y2="205" class="vv" id="m-v3v" transform="rotate(180 640 205)"/><circle cx="640" cy="205" r="3" class="vc"/>'+
+ '<text x="636" y="190" text-anchor="end" class="lb">DV-101</text>'+
  '<text x="644" y="190" text-anchor="start" class="val" id="m-dv">–</text>'+
  '<rect x="562" y="224" width="50" height="20" class="box"/><path d="M566 228l8 4-8 4 8 4M578 228l8 4-8 4 8 4M590 228l8 4-8 4 8 4" stroke="var(--ink-dim)" fill="none"/>'+
  '<text x="556" y="250" text-anchor="end" class="lb hz" id="m-bypt">outer HEPA H14 · FAN-103B</text>'+
  '<text x="44" y="250" class="lb hz" id="m-bypc">contaminated route → stack</text>'+
+ /* colour key for the exhaust routes */
+ '<rect x="912" y="217" width="16" height="5" rx="1" fill="var(--return)"/><text x="934" y="223" class="lg">normal exhaust → Cu core</text>'+
+ '<rect x="912" y="230" width="16" height="5" rx="1" fill="var(--contam)"/><text x="934" y="236" class="lg">contaminated → outer HEPA</text>'+
+ '<path d="M914 242L914 250L922 246Z" class="vp x"/><text x="934" y="249" class="lg">DV-101 port shut</text>'+
  /* clean room */
  '<rect class="box" x="930" y="60" width="172" height="150" rx="4"/>'+
  '<rect x="962" y="60" width="20" height="5" fill="var(--mix)"/><rect x="1050" y="60" width="20" height="5" fill="var(--mix)"/><rect x="1097" y="96" width="5" height="40" fill="var(--mix)"/>'+
@@ -2608,7 +2640,7 @@ var BARRIERS=[
   {t:'Material transfer through the pass box',d:'Two interlocked doors that never open together, with a UV cycle between them. The clean room is never open to the lab.'},
   {t:'People: gowning and glove ports',d:'Grade B gown: hood, goggles, mask, overshoes, sterile gloves. Hands enter the RABS only through the glove ports; no open-door interventions.'},
   {t:'Heat recovery without cross-contamination',d:''},
-  {t:'Contaminated exhaust: PT-102 → DV-101 → outer HEPA',d:'PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust goes through the outer BIBO HEPA and FAN-103B to the common roof stack and never through the Cu core; the HMI mimic shows this route in magenta while DV-101 is on it. DV-101 is spring return, so with no power it rests on the HEPA path.'},
+  {t:'Contaminated exhaust: PT-102 → DV-101 → outer HEPA',d:'PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust goes through the outer BIBO HEPA and FAN-103B to the common roof stack and never through the Cu core; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the HEPA path.'},
   {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room. Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify.'}
 ];
 var LIMITS=[['A','3 520','29','3 520','29','ISO 5'],['B','3 520','29','352 000','2 930','ISO 7'],
@@ -2745,6 +2777,11 @@ function updateHMI(force){
     var dvH=m.act.dv>0.5;                                   // DV-101 on the outer HEPA: nothing flows to the air pump
     $('m-bypl').classList.toggle('off',!dvH); $('m-exa').classList.toggle('off',dvH); $('m-exb').classList.toggle('off',dvH);
     $('m-bypt').classList.toggle('on',dvH); $('m-bypc').classList.toggle('on',dvH);
+    ['m-exm','m-stk'].forEach(function(id){ var c=$(id).classList; c.toggle('lc',dvH); c.toggle('lr',!dvH); });   // the whole contaminated route turns pink
+    var dvp=Math.max(0,Math.min(1,m.act.dv));
+    $('m-v3i').setAttribute('class','vp '+(dvH?'c':'n')); $('m-v3a').setAttribute('class','vp '+(dvH?'x':'n')); $('m-v3b').setAttribute('class','vp '+(dvH?'c':'x'));
+    $('m-v3v').setAttribute('transform','rotate('+(180-90*dvp).toFixed(1)+' 640 205)');   // the vane follows the actuator stroke
+    $('m-dv').style.fill=dvH?'var(--contam)':'';
     setText('m-ach',f1(k.ach)+' ACH'); setText('m-room',tC(s.TT106)+' · '+f0(s.MT106)+' % RH');
     setText('m-dp',sgn(s.PDT101)+' Pa'); var gr=gradeOf(s.PT101,s.PT101R5); setText('m-vol','PT-101 '+kfmt(s.PT101)+'/m³ · '+(gr.g==='—'?'> Grade C':'Grade '+gr.g));
     $('m-phc').setAttribute('opacity',String(0.2+0.8*(m.season==='winter'?m.act.cmp:0)));
@@ -3362,7 +3399,7 @@ function retheme(){
   MR.acrylic.color=T.acrylic.clone(); MR.acrylicEdge.color=T.acrylic.clone(); MR.pvc.color=T.metal.clone();
   MR.pcb.color=T.pcb.clone(); MR.copper.color=T.copper.clone();
   refDots.mat.color=T.refrig.clone(); leaderMat.color=T.metalDark.clone();
-  buildRibbons(); buildArrows(); refreshPathColors(m.a); colorRibbons(); colorDuctFlow();
+  buildRibbons(); buildArrows(); dvPink=null; contamRoute(m.act.dv>0.5);   // rebuilt ribbons get the current route colours
   ribbons.visible=$('cbRibbon').checked && state.explode<0.25;
   arrows.visible=$('cbArrows').checked;
   TAGS.forEach(function(t){ t.last=''; });
@@ -3736,6 +3773,7 @@ function frame(){
     var sdt=dt*state.simSpeed, n=Math.min(400,Math.max(1,Math.ceil(sdt/0.05)));
     m.extGen=CR.pb.innerOpen?15000:0;                    // pass-box inner door open: a short burst of particles
     for(var i=0;i<n;i++){ RigModel.step(m,sdt/n); logTick(); }
+    contamRoute(m.act.dv>0.5);
     var fl=flows(); showRibbons(fl);
     for(var j=0;j<STREAMS.length;j++) updateStream(STREAMS[j],dt,state.speed,fl);
     if(ductFlow.visible) updateDuctFlow(dt,state.speed,fl);

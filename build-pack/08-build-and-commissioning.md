@@ -92,7 +92,7 @@ Do this with new (clean) filters, before the performance tests, and log it with 
 4. **Containment.** Check that the room holds Grade B in operation (PT-101 < 352 000 /m³) and the fill point Grade A under the LAF (PT-101A < 3 520 /m³) with the filler running and the operator present. Opening the pass box door should give only a short, small rise. Smoke test: smoke released at the filler must move away from the operator, towards the low-level exhausts. Release test: a puff of test dust at the filler must throw DV-101 (PT-102 above the trip level) and the exhaust must return to the air pump a few minutes later.
 
 5. **GMP classification (ISO 14644-1, EU GMP Annex 1).** PT-101 / PT-101A (SPS30) are indicative only, so classify with a calibrated **ISO 21501-4** particle counter (valid calibration certificate; rent or borrow one). A **2.83 L/min** counter suits the rig (it draws about 3 % of the supply). A 28.3 L/min counter must return its exhaust through SP-102, or the room loses about 28 % of its supply.
-   - **Before counting** (ISO 14644-3): leak-scan every H14 filter, check the room pressures (§7), measure the LAF speed 20 mm below the nozzle outlet with a hot-wire anemometer (design 0.42 m/s; pass 0.36–0.54 m/s, Annex 1 guidance; calculations §16) and repeat the smoke test from step 4.
+   - **Before counting:** do the four pre-count tests in step 6 (HEPA leak test, room pressures, LAF speed, smoke test) and record them on the results sheet.
    - **Connect:** uncap the port for the location and SP-102. Counter inlet to SP-101 (fill point) or SP-103 (room) with a short tube (about 1 m in total, no kinks), counter exhaust to SP-102 if the counter has an exhaust port. Purge: run the counter for 1 min and discard the reading.
    - **Locations:** one per zone (floor ≈ 0.25 m², ISO 14644-1 Table A.1): the fill point through SP-101 and the room centre through SP-103. Both probes are fixed, so the door stays shut; move only the counter's inlet tube from one port to the other, then purge again.
    - **Sample volume per location:** at least 2 L and 1 min, and V = 20 / C · 1000 L. Grade A at 0.5 µm needs 5.7 L (2.0 min at 2.83 L/min). Grade B in operation needs 6.8 L for the 5 µm channel (2.4 min).
@@ -107,6 +107,19 @@ Do this with new (clean) filters, before the performance tests, and log it with 
 | Grade A (fill point) | in operation | SP-101 probe | 5.7 L | 3 520 /m³ | – | |
 | Grade B (room) | at rest | SP-103 probe | 5.7 L | 3 520 /m³ | – | |
 | Grade B (room) | in operation | SP-103 probe | 6.8 L | 352 000 /m³ | 2 930 /m³ | |
+
+6. **Pre-count tests (ISO 14644-3), before the step 5 counts.** Do them in this order and record every reading.
+   - **HEPA leak test (every H14 filter, on the bench before fitting).** Once fitted, the air reaching a terminal has already passed the AHU H13, so there are too few particles upstream to find a leak. Clamp the frame on a small test box with a fan and blow smoke-laden air through it at about its normal flow (an incense stick or smoke pen is enough). Upstream concentration ≥ 10⁷ /m³ (≥0.5 µm, measured with the counter). Scan the downstream face with the counter probe 1–3 cm from the face at about 2–3 cm/s in overlapping strokes, then the frame edges and the seal. **Pass:** no reading above 0.01 % of the upstream concentration. A leak: reseal with polyurethane and retest. After fitting, a quick count at each terminal face with the rig running should read close to 0.
+   - **Room pressures.** Door shut, `RUN on`, 6 m³/h, wait 10 min. Read PDT-101 on the HMI and check it once with a handheld digital manometer (0–100 Pa, ±1 Pa) on the same reference tube. **Pass:** +15 Pa ±2 Pa, steady for 5 min (record three readings). Open the door briefly: A02 must come up, and the pressure must recover when it is shut.
+   - **LAF speed.** Calibrated hot-wire anemometer, Ø3 mm probe, 0.01 m/s resolution. Check FT-102 = 6.0 m³/h (the LAF gets 40 %, 2.4 m³/h). Measure 20 mm below the nozzle outlet at five points (the centre and the middle of each quarter of the 40 × 40 mm opening), 15 s average each. **Pass:** every point 0.36–0.54 m/s (design 0.42) and within ±20 % of the mean of the five. Also record the speed at needle height (about 60 mm below the outlet); if it is below 0.36 m/s there, lengthen the nozzle or raise the LAF share.
+   - **Smoke test (airflow visualisation).** Water-fog generator preferred (glycol only in small puffs: it leaves residue). Film it with a timestamp against a dark background; the video is the record. At the nozzle, release fog at the outlet edge and beside the needles: it must go straight down onto the needles and away, with no swirl or back-flow into the first air (check that the gantry beam does not deflect it). In the room, release fog near the operator, at the pass-box inner door and near the room door: it must move down and towards the low-level exhausts, never towards the filler. Repeat in operation (filler running, pass box cycled). **Afterwards** let the rig run at least 15 min (more than three 100:1 recovery times) and check that PT-101 is back to its normal level before counting.
+
+| Pre-count test | Equipment | Pass | Result |
+|---|---|---|---|
+| HEPA leak (each H14) | ISO 21501-4 counter, test box + fan, smoke source | ≤ 0.01 % of upstream at every point | |
+| Room pressure | PDT-101 + digital manometer 0–100 Pa | +15 ±2 Pa, steady 5 min; A02 on door open | |
+| LAF speed (5 points, 20 mm below outlet) | hot-wire anemometer, Ø3 mm probe | 0.36–0.54 m/s, each within ±20 % of mean | |
+| Smoke test (at rest + in operation) | water-fog generator, video | down onto the needles, then to the low exhausts | |
 
 ## 9. Safety checklist
 

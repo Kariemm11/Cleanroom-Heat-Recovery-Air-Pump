@@ -11,7 +11,7 @@ This repository has two parts:
 |---|---|---|
 | **3D simulation** | An interactive, live-running digital twin with HMI, control loops, energy, CO₂, ACH, airborne particles and a contamination containment screen | [`index.html`](index.html) |
 | **Build pack** | Everything needed to build the real rig: wiring diagrams, I/O list, PCB and harness, electronics BOM, ESP32-S3 firmware, all equations and sizing (ducts, fans, actuators, refrigerant, electrics), build and commissioning guide, live monitor | [`build-pack/`](build-pack/), [`firmware/`](firmware/) |
-| **3D CAD design** | 3D **STEP** (SolidWorks), 3D **DWG** (AutoCAD) and 3D **DXF** of the whole rig, the plant system (AHU + air-pump unit working in parallel), every sub-assembly and every part (205 named, coloured parts in 9 sub-assemblies), plus 2D DXF views of all of them | [`cad/`](cad/) |
+| **3D CAD design** | 3D **STEP** (SolidWorks), 3D **DWG** (AutoCAD) and 3D **DXF** of the whole rig, the plant system (AHU + air-pump unit working in parallel), every sub-assembly and every part (211 named, coloured parts in 9 sub-assemblies), plus 2D DXF views of all of them | [`cad/`](cad/) |
 
 ![The rig in the simulator](docs/img/rig-overview.jpg)
 
@@ -201,7 +201,7 @@ At the defaults, the room reads about 121 000 /m³ (Grade B in operation) and th
 
 ## The CAD model (SolidWorks, AutoCAD)
 
-- [`cad/cleanroom-rig-assembly.step`](cad/cleanroom-rig-assembly.step) is the whole rig as an AP214 STEP file in **mm**. It has **9 sub-assemblies, 205 named parts (332 coloured bodies) and 1 542 solids**, and the overall size is 1057 × 626 × 561 mm (the height includes the HEPA-bypass roof stack; the depth includes collector C outside the back wall). It includes the PT-101 particle counter (probe, sample tube, PCB strip), the AHU's ΔP transmitters with their impulse tubes and sensor-hub board, the supply-air station (TT/MT-105, PDT-107, PT-103) and the R32 receiver, accumulator, filter-drier, sight glass and charging ports.
+- [`cad/cleanroom-rig-assembly.step`](cad/cleanroom-rig-assembly.step) is the whole rig as an AP214 STEP file in **mm**. It has **9 sub-assemblies, 211 named parts (338 coloured bodies) and 1 558 solids**, and the overall size is 1057 × 626 × 561 mm (the height includes the HEPA-bypass roof stack; the depth includes collector C outside the back wall). It includes the PT-101 particle counter (probe, sample tube, PCB strip), the AHU's ΔP transmitters with their impulse tubes and sensor-hub board, the supply-air station (TT/MT-105, PDT-107, PT-103) and the R32 receiver, accumulator, filter-drier, sight glass and charging ports.
 - [`cad/step/`](cad/step/) holds one STEP file per sub-assembly: enclosure, AHU, heat-recovery air-pump unit, fresh-air compressor, ductwork, clean room, exhaust safety (PT-102, DV-101, FAN-103B bypass), controls and HMI, PCB wiring harness.
 - [`cad/plant-system-AHU-and-air-pump-in-parallel.step`](cad/plant-system-AHU-and-air-pump-in-parallel.step) is **the plant on its own**: the AHU and the heat-recovery air-pump unit working in parallel on one R32 circuit, with the fresh-air compressor, the exhaust safety train and the ducts that join them.
 - [`cad/parts/`](cad/parts/) has **one STEP file per part** (201), sorted by sub-assembly.

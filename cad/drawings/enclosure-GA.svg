@@ -96,6 +96,8 @@
 <text x="148.73" y="194.63" font-size="2.0" text-anchor="start" fill="#c6302f" font-weight="600">8</text>
 <circle cx="120.67" cy="205.83" r="1.00" fill="none" stroke="#c6302f" stroke-width="0.3"/>
 <text x="122.07" y="204.63" font-size="2.0" text-anchor="start" fill="#c6302f" font-weight="600">9</text>
+<circle cx="127.33" cy="200.83" r="1.00" fill="none" stroke="#c6302f" stroke-width="0.3"/>
+<text x="128.73" y="199.63" font-size="2.0" text-anchor="start" fill="#c6302f" font-weight="600">10</text>
 <line x1="24.00" y1="221.67" x2="24.00" y2="227.67" stroke="#1273cc" stroke-width="0.15"/>
 <line x1="190.67" y1="221.67" x2="190.67" y2="227.67" stroke="#1273cc" stroke-width="0.15"/>
 <line x1="24.00" y1="226.67" x2="190.67" y2="226.67" stroke="#1273cc" stroke-width="0.2" marker-start="url(#a)" marker-end="url(#a)"/>
@@ -176,6 +178,7 @@
 <text x="25.50" y="318.40" font-size="2.0" text-anchor="start" fill="#5d6e7e" font-weight="400">7  exhaust collector C into the plant room 19 × 13.5  @ 482.5 from left, 105 from bottom</text>
 <text x="25.50" y="321.60" font-size="2.0" text-anchor="start" fill="#5d6e7e" font-weight="400">8  SP-101 sample port Ø12 (ISO 21501-4 counter, fill point)  @ 740 from left, 155 from bottom</text>
 <text x="25.50" y="324.80" font-size="2.0" text-anchor="start" fill="#5d6e7e" font-weight="400">9  SP-102 return port Ø12 (counter exhaust)  @ 580 from left, 95 from bottom</text>
+<text x="25.50" y="328.00" font-size="2.0" text-anchor="start" fill="#5d6e7e" font-weight="400">10  SP-103 room sample port Ø12 (ISO 21501-4 counter, room centre)  @ 620 from left, 125 from bottom</text>
 <text x="164.00" y="296.00" font-size="2.4" text-anchor="start" fill="#121c26" font-weight="600">Clean-room false ceiling</text>
 <text x="165.50" y="299.20" font-size="2.0" text-anchor="start" fill="#5d6e7e" font-weight="400">1  ceiling H14 BIBO terminal 86 × 86  @ 137.5 from left, 245 from bottom</text>
 <text x="165.50" y="302.40" font-size="2.0" text-anchor="start" fill="#5d6e7e" font-weight="400">2  LAF supply drop 24 × 17  @ 302.5 from left, 205 from bottom</text>

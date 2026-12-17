@@ -36,7 +36,7 @@ AHU,Coil reheat -2,16,6.9,20.9,31.6,Copper tube + aluminium fins
 AHU,Coil reheat -3,1,12.1,21.5,31.9,Copper tube + aluminium fins
 AHU,Coil reheat -4,1,13.2,0.9,31.9,Copper tube + aluminium fins
 AHU,Supply fan,4,20.9,24.9,24.9,See model colour
-AHU,Supply fan -2,9,2.8,23.6,23.8,See model colour
+AHU,Supply fan -2,9,2.8,22.6,22.9,See model colour
 AHU,Supply fan -3,1,5.5,23.8,23.8,See model colour
 AHU,Fresh-air inlet,8,2.3,23.1,30.8,See model colour
 AHU,Supply air to the clean room,8,2.3,23.1,30.8,See model colour
@@ -103,9 +103,9 @@ Heat-recovery air-pump unit,Fresh-air filter -2,9,2.9,16.2,14.9,Filter media in 
 Heat-recovery air-pump unit,Exhaust filter,2,4.0,23.1,16.0,Filter media in aluminium frame
 Heat-recovery air-pump unit,Exhaust filter -2,9,2.9,16.2,14.9,Filter media in aluminium frame
 Heat-recovery air-pump unit,Tempered-air fan,3,10.9,17.3,17.3,See model colour
-Heat-recovery air-pump unit,Tempered-air fan -2,9,2.0,16.3,16.4,See model colour
+Heat-recovery air-pump unit,Tempered-air fan -2,9,2.0,16.2,16.3,See model colour
 Heat-recovery air-pump unit,FAN-103 exhaust fan,3,10.9,17.3,17.3,See model colour
-Heat-recovery air-pump unit,FAN-103 exhaust fan -2,9,2.0,16.0,16.1,See model colour
+Heat-recovery air-pump unit,FAN-103 exhaust fan -2,9,2.0,13.3,13.3,See model colour
 Heat-recovery air-pump unit,Recovery unit control box,1,12.1,6.1,8.8,See model colour
 Heat-recovery air-pump unit,Recovery unit spigot,4,148.5,22.0,35.2,See model colour
 Heat-recovery air-pump unit,Recovery unit support posts,4,124.9,30.5,33.6,See model colour
@@ -153,8 +153,10 @@ Clean room,Ceiling terminal 1 face screen -2,4,91.0,4.0,91.0,"PMMA (cast acrylic
 Clean room,LAF hood H14 BIBO filter housing,1,98.0,36.0,228.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
 Clean room,LAF hood H14 BIBO filter housing -2,2,33.0,27.4,16.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
 Clean room,LAF hood H14 BIBO filter housing -3,1,21.9,21.9,32.1,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
-Clean room,LAF hood perforated outlet screen,1,92.0,3.0,222.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
-Clean room,LAF hood perforated outlet screen -2,4,97.0,4.0,227.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
+Clean room,LAF hood base plate with the nozzle opening,4,92.0,3.0,222.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
+Clean room,LAF first-air nozzle 40 x 40 mm,4,43.0,39.0,43.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
+Clean room,LAF first-air nozzle honeycomb outlet,1,40.0,3.0,40.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
+Clean room,LAF first-air nozzle honeycomb outlet -2,4,45.0,4.0,45.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
 Clean room,LAF hood PVC skirts plus hangers,4,99.5,44.0,229.5,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
 Clean room,LAF hood PVC skirts plus hangers -2,4,81.6,124.0,211.6,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
 Clean room,Ceiling BIBO HEPA terminal 2 (H14),1,72.0,30.0,72.0,"Stainless steel 304 bag-in/bag-out housing, H14 media, PVC change bag"
@@ -196,15 +198,15 @@ Clean room,Vial filling machine -6,1,8.4,8.0,8.4,Glass vial with product and rub
 Clean room,Vial filling machine -7,1,8.4,8.0,8.4,Glass vial with product and rubber stopper
 Clean room,Vial filling machine -8,1,8.4,8.0,8.4,Glass vial with product and rubber stopper
 Clean room,Infeed turntable,2,56.4,8.0,56.4,Stainless steel 316L / polycarbonate RABS
-Clean room,Vial,25,44.8,15.0,221.9,Glass vial with product and rubber stopper
-Clean room,Vial -2,13,34.7,8.0,118.6,Glass vial with product and rubber stopper
-Clean room,Vial -3,9,37.1,4.5,69.0,Glass vial with product and rubber stopper
+Clean room,Vial,25,44.9,15.0,221.2,Glass vial with product and rubber stopper
+Clean room,Vial -2,14,35.0,8.0,125.0,Glass vial with product and rubber stopper
+Clean room,Vial -3,9,37.4,4.5,62.4,Glass vial with product and rubber stopper
 Clean room,Outfeed accumulation table,2,46.4,8.0,46.4,Stainless steel 316L / polycarbonate RABS
 Clean room,Filling needle carriage,1,24.0,10.0,10.0,Stainless steel 316L needles on aluminium carriage
 Clean room,Filling needle carriage -2,4,19.4,20.0,1.4,Stainless steel 316L needles on aluminium carriage
 Clean room,Product holding tank,3,28.0,60.0,28.0,Stainless steel 316L / polycarbonate RABS
 Clean room,Peristaltic dosing pump,1,16.0,20.0,22.0,"Peristaltic dosing pump, stainless housing"
-Clean room,Peristaltic dosing pump -2,1,15.3,15.0,5.5,"Peristaltic dosing pump, stainless housing"
+Clean room,Peristaltic dosing pump -2,1,15.3,15.0,5.9,"Peristaltic dosing pump, stainless housing"
 Clean room,Product hose,1,20.0,57.2,46.3,Platinum-cured silicone tubing
 Clean room,Stopper vibratory bowl,1,18.0,24.0,18.0,Stainless steel 316L / polycarbonate RABS
 Clean room,Stopper vibratory bowl -2,1,36.0,14.0,36.0,Stainless steel 316L / polycarbonate RABS
@@ -212,13 +214,13 @@ Clean room,Stopper chute,1,23.6,21.5,18.5,Stainless steel 316L / polycarbonate R
 Clean room,Stopper press head,1,14.0,10.0,12.0,Stainless steel 316L / polycarbonate RABS
 Clean room,Filler operator panel,1,7.2,24.1,36.0,Filler HMI panel
 Clean room,Operator (Grade B gown),2,30.0,13.0,41.0,"Operator figure (e.g. PLA print), cleanroom gown colours"
-Clean room,Operator (Grade B gown) -2,13,96.1,238.5,76.3,"Operator figure (e.g. PLA print), cleanroom gown colours"
+Clean room,Operator (Grade B gown) -2,13,96.0,238.5,78.4,"Operator figure (e.g. PLA print), cleanroom gown colours"
 Clean room,Operator (Grade B gown) -3,1,1.0,72.0,1.8,"Operator figure (e.g. PLA print), cleanroom gown colours"
 Clean room,Operator (Grade B gown) -4,1,1.2,8.0,12.0,"Operator figure (e.g. PLA print), cleanroom gown colours"
 Clean room,Operator (Grade B gown) -5,1,13.0,12.0,13.0,"Operator figure (e.g. PLA print), cleanroom gown colours"
 Clean room,Operator (Grade B gown) -6,1,5.0,8.5,25.0,"Operator figure (e.g. PLA print), cleanroom gown colours"
 Clean room,Operator (Grade B gown) -7,1,4.5,10.5,20.0,"Operator figure (e.g. PLA print), cleanroom gown colours"
-Clean room,Operator (Grade B gown) -8,2,12.4,13.0,42.1,"Operator figure (e.g. PLA print), cleanroom gown colours"
+Clean room,Operator (Grade B gown) -8,2,12.4,14.3,46.3,"Operator figure (e.g. PLA print), cleanroom gown colours"
 Clean room,SP-101 sample port (ISO 21501-4 counter fill point),3,19.0,19.0,24.0,"Conductive PU sample tubing, 4 mm OD"
 Clean room,SP-101 sample port (ISO 21501-4 counter fill point) -2,1,14.4,14.4,6.0,"Conductive PU sample tubing, 4 mm OD"
 Clean room,SP-101 fill-point sample probe,2,11.6,23.0,11.6,"Conductive PU sample tubing, 4 mm OD"
@@ -226,6 +228,11 @@ Clean room,SP-101 sample tube,1,59.8,95.3,195.8,"Conductive PU sample tubing, 4 
 Clean room,SP-102 return port (counter exhaust HEPA-filtered),3,19.0,19.0,24.0,Filter media in aluminium frame
 Clean room,SP-102 return port (counter exhaust HEPA-filtered) -2,1,14.4,14.4,6.0,Filter media in aluminium frame
 Clean room,SP-102 return elbow,1,6.8,21.0,16.4,See model colour
+Clean room,SP-103 room sample port (ISO 21501-4 counter room centre),3,19.0,19.0,24.0,"Conductive PU sample tubing, 4 mm OD"
+Clean room,SP-103 room sample port (ISO 21501-4 counter room centre) -2,1,14.4,14.4,6.0,"Conductive PU sample tubing, 4 mm OD"
+Clean room,SP-103 room sample probe,2,11.6,23.0,11.6,"Conductive PU sample tubing, 4 mm OD"
+Clean room,SP-103 sample lance,1,4.1,14.5,183.6,"Conductive PU sample tubing, 4 mm OD"
+Clean room,SP-103 lance support,1,3.0,123.4,3.0,See model colour
 Exhaust safety PT-102 plus DV-101 plus FAN-103B bypass,PT-102 exhaust particle sensor,1,30.0,26.0,22.0,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
 Exhaust safety PT-102 plus DV-101 plus FAN-103B bypass,PT-102 exhaust particle sensor -2,1,20.0,10.0,1.2,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
 Exhaust safety PT-102 plus DV-101 plus FAN-103B bypass,PT-102 exhaust particle sensor -3,1,3.6,16.0,3.6,"Laser particle counter, 0.5 + 5.0 um channels; 316L 2-port sampling manifold"
@@ -248,7 +255,6 @@ Controls and HMI,Main controller PCB -3,9,151.0,38.0,3.6,FR4 2-layer PCB 1.6 mm 
 Controls and HMI,Main controller PCB -4,4,163.0,19.5,10.0,FR4 2-layer PCB 1.6 mm + components
 Controls and HMI,Main controller PCB -5,6,166.0,112.0,10.0,FR4 2-layer PCB 1.6 mm + components
 Controls and HMI,Main controller PCB -6,1,3.0,2.0,2.0,FR4 2-layer PCB 1.6 mm + components
-Controls and HMI,Main controller PCB -7,1,3.0,2.0,2.0,FR4 2-layer PCB 1.6 mm + components
 Controls and HMI,HMI-101 7-inch touch screen,1,174.0,106.4,22.6,See model colour
 Controls and HMI,HMI-101 7-inch touch screen -2,4,126.0,66.0,12.0,See model colour
 Controls and HMI,HMI-101 display,1,154.0,86.0,10.9,See model colour

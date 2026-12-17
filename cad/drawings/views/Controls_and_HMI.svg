@@ -417,10 +417,6 @@
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-150.00,-378.50 -130.00,-378.50"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-130.00,-378.50 -130.00,-385.50"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-150.00,-378.50 -150.00,-385.50"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,-383.00 -238.50,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,-381.00 -238.50,-381.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-238.50,-381.00 -238.50,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,-381.00 -241.50,-383.00"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-229.50,-383.00 -226.50,-383.00"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-229.50,-381.00 -226.50,-381.00"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-226.50,-381.00 -226.50,-383.00"/>
@@ -1619,10 +1615,6 @@
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-150.00,-378.50 -130.00,-378.50"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-130.00,-378.50 -130.00,-385.50"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-150.00,-378.50 -150.00,-385.50"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-241.50,-383.00 -238.50,-383.00"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-241.50,-381.00 -238.50,-381.00"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-238.50,-381.00 -238.50,-383.00"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-241.50,-381.00 -241.50,-383.00"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-229.50,-383.00 -226.50,-383.00"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-229.50,-381.00 -226.50,-381.00"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-226.50,-381.00 -226.50,-383.00"/>
@@ -3067,11 +3059,6 @@
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-150.00,125.32 -130.00,125.32"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-130.00,125.32 -130.00,133.32"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-150.00,125.32 -150.00,133.32"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,125.32 -238.50,125.32"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,127.32 -238.50,127.32"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,125.32 -238.50,125.32"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-238.50,125.32 -238.50,127.32"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-241.50,125.32 -241.50,127.32"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-229.50,125.32 -226.50,125.32"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-229.50,127.32 -226.50,127.32"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-229.50,125.32 -226.50,125.32"/>
@@ -4014,9 +4001,6 @@
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-150.00,133.32 -130.00,133.32"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-130.00,125.32 -130.00,133.32"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-150.00,125.32 -150.00,133.32"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-241.50,127.32 -238.50,127.32"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-238.50,125.32 -238.50,127.32"/>
-<polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-241.50,125.32 -241.50,127.32"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-229.50,127.32 -226.50,127.32"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-226.50,125.32 -226.50,127.32"/>
 <polyline fill="none" stroke="#121c26" stroke-width="1.808" points="-229.50,125.32 -229.50,127.32"/>
@@ -5476,14 +5460,6 @@
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-385.50 -629.32,-385.50"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-629.32,-378.50 -629.32,-385.50"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-378.50 -629.32,-378.50"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-381.00 -621.32,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-383.00 -623.32,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-623.32,-381.00 -623.32,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-381.00 -623.32,-381.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-381.00 -621.32,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-383.00 -623.32,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-623.32,-381.00 -623.32,-383.00"/>
-<polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-381.00 -623.32,-381.00"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-381.00 -621.32,-383.00"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-621.32,-383.00 -623.32,-383.00"/>
 <polyline fill="none" stroke="#9aa7b2" stroke-width="0.904" stroke-dasharray="4.52 3.39" points="-623.32,-381.00 -623.32,-383.00"/>

@@ -161,6 +161,7 @@ const COMP = {
   bibo: { clean: 120, final: 450, note: "H14 BIBO terminal (supply or exhaust)" },
   face: { clean: 3, note: "perforated face screen" },
   cap: { clean: 6, note: "rain cap" },
+  stackH13: { clean: CASES.win.s.PDT102, final: 450, note: "H13 BIBO final filter on the common stack, same size as the AHU HEPA" },
   bdd: { clean: 5, note: "backdraft damper, open" },
   hrExFilter: { clean: 40, final: 150, note: "air-pump unit exhaust filter" },
   exCoil: { clean: 20, note: "exhaust-air coil (evaporator)" },
@@ -193,13 +194,13 @@ const exPath = budget([
   ["H14 BIBO exhaust terminal", COMP.bibo], ["Exhaust collectors C + B (duct, index run from terminal 3)", dpOf("Exhaust collector C") + dpOf("Exhaust collector B")], ["Exhaust main (duct)", dpOf("Exhaust main")],
   ["DV-101 (open)", COMP.dv], ["DV-101 → air-pump unit (duct)", dpOf("Exhaust: DV-101")], ["Recovery-unit exhaust filter", COMP.hrExFilter],
   ["Cu plate core, exhaust side", COMP.hrCore], ["Exhaust-air coil", COMP.exCoil], ["Exhaust duct to the roof stack", dpOf("Exhaust: air-pump unit")],
-  ["Backdraft damper", COMP.bdd], ["Common stack + rain cap", COMP.cap], ["Less: clean-room pressure", -pRoom],
+  ["Backdraft damper", COMP.bdd], ["H13 final filter (common stack)", COMP.stackH13], ["Common stack + rain cap", COMP.cap], ["Less: clean-room pressure", -pRoom],
 ]);
-// FAN-103B, exhaust bypass: room (+ΔP) → BIBO exhaust terminal → DV-101 → FAN-103B → outdoors (no second filter)
+// FAN-103B, exhaust bypass: room (+ΔP) → BIBO exhaust terminal → DV-101 → FAN-103B → H13 final filter on the stack → outdoors
 const bypPath = budget([
   ["H14 BIBO exhaust terminal", COMP.bibo], ["Exhaust collectors C + B (duct, index run from terminal 3)", dpOf("Exhaust collector C") + dpOf("Exhaust collector B")], ["Exhaust main (duct)", dpOf("Exhaust main")],
   ["DV-101 (open to the bypass)", COMP.dv], ["Exhaust bypass (duct)", dpOf("Exhaust bypass")],
-  ["Backdraft damper", COMP.bdd], ["Bypass discharge + common stack (duct)", dpOf("Bypass discharge")], ["Rain cap", COMP.cap], ["Less: clean-room pressure", -pRoom],
+  ["Backdraft damper", COMP.bdd], ["Bypass discharge + common stack (duct)", dpOf("Bypass discharge")], ["H13 final filter (common stack)", COMP.stackH13], ["Rain cap", COMP.cap], ["Less: clean-room pressure", -pRoom],
 ]);
 
 /* --------------------------------------------------------- electrical sizing */
@@ -345,8 +346,8 @@ P("```\nACH = Q_sup / V_room = " + f1(D.Qsup) + " / " + f3(R.ROOM.V) + " = " + f
 P("**Airborne particles** (≥0.5 µm, well-mixed room):");
 P("```\nV · dC/dt = Q_sup·C_sup + Q_in·C_lab + G − Q_out·C          Q_out = Q_sup + Q_in\nC_sup = 0.9·C_oa · (1 − η_bag) · (1 − η_H13) · (1 − η_H14)     η_bag = 0.64,  η_H13 = η_H14 = 0.99995 at 0.5 µm\n        (100 % fresh air: AHU bag + H13 HEPA, then the H14 bag-in/bag-out terminal)\nQ_in = max(0, −Q_leak) + 0.08·exp(−ΔP/3 Pa)\nsteady state:  C* = (Q_sup·C_sup + Q_in·C_lab + G) / Q_out\nfill point (LAF first air):  C_A = C_sup + (1 − κ)·C + 250,   κ = 0.99 · min(1, Q_sup / (0.6·Q_set))\nrecovery to 1 % (100:1):  t = ln(100) / ACH = 4.6 / ACH  [h]\nexhaust after the H14 BIBO exhaust terminals (PT-102):  C_ex = C · (1 − η_H14)   (a leaking terminal: C · 0.02)\nto atmosphere:  C_dis = C_ex (to the air pump, or on the bypass: already H14-filtered at the terminals)\n```");
 const G = W.m.P.gen * 60;
-P("**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above " + f0(W.m.P.pxTrip) + " /m³ for 5 s, DV-101 throws to the FAN-103B bypass; it returns to the air pump only after 60 s below " + f0(W.m.P.pxReset) + " /m³. Normal running gives C_ex ≈ " + f1(W.a.Cexh) + " /m³. Test case, a powder release at the filler of " + sig(REL.gen) + " particles/min for 60 s: the room peaks at " + sig(REL.peakRoom, 2) + " /m³ and PT-102 at " + f0(REL.peakPx) + " /m³; DV-101 throws " + f0(REL.tTrip) + " s after the start and the exhaust returns to the air pump after " + f1(REL.tBack / 60) + " min. While diverted, the discharge has passed one H14 stage (the BIBO exhaust terminal) and never touches the Cu core, so nothing can cross into the fresh air. ");
-P("**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B on the bypass, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ " + f0(Math.hypot(-50 - (-7.5), 22.6 - 58.6, -14 - 10) * 10) + " mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.");
+P("**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above " + f0(W.m.P.pxTrip) + " /m³ for 5 s, DV-101 throws to the FAN-103B bypass; it returns to the air pump only after 60 s below " + f0(W.m.P.pxReset) + " /m³. Normal running gives C_ex ≈ " + f1(W.a.Cexh) + " /m³. Test case, a powder release at the filler of " + sig(REL.gen) + " particles/min for 60 s: the room peaks at " + sig(REL.peakRoom, 2) + " /m³ and PT-102 at " + f0(REL.peakPx) + " /m³; DV-101 throws " + f0(REL.tTrip) + " s after the start and the exhaust returns to the air pump after " + f1(REL.tBack / 60) + " min. While diverted, the discharge has passed the H14 BIBO exhaust terminal and then the H13 final filter on the stack (the same two stages as the normal exhaust), and never touches the Cu core, so nothing can cross into the fresh air. ");
+P("**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B on the bypass, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, and after they join, through an H13 bag-in/bag-out final filter above the roof, with a rain cap on top. On the rig the stack outlet is ≈ " + f0(Math.hypot(-50 - (-7.5), 22.6 - 58.6, -14 - 10) * 10) + " mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.");
 P();
 P("Default shedding G = " + f0(W.m.P.gen) + " /min = " + f0(G) + " /h. So C* ≈ G / Q_sup = " + f0(G / D.Qsup) + " /m³ (Grade B in operation, limit 352 000). The model gives " + f0(W.a.Cp) + " /m³ in the room and " + f0(W.a.CA) + " /m³ at the fill point (Grade A limit 3 520). Recovery 100:1 takes " + f1(4.6 / (D.Qsup / R.ROOM.V) * 60) + " min. EU GMP Annex 1 guides 15–20 min.");
 P();

@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-17-3';
+var BUILD='2026-12-17-4';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -787,7 +787,7 @@ var TEMPR=[[P_HR_TOUT.x,P_HR_TOUT.y,P_HR_TOUT.z],[-24.8,P_HR_TOUT.y,P_HR_TOUT.z]
 var P_HR_FRESH=C2W(MX0-1.0,MY,MZU), P_HR_EXH=C2W(MX0-1.0,MY,MZL);
 /* FAN-103B (exhaust bypass) on a wall shelf beside the fresh-air compressor; the common exhaust stack at the
    front-right takes both exhausts (FAN-103 normal, FAN-103B bypass), each through a backdraft damper */
-var BYP={y:22, z:-5.415, x0:-42.4, x1:-36, fx:-43.6, rx:-46.4, ty:40, sx:-7.5, sz:10, top:57, jy:45};
+var BYP={y:22, z:-5.415, x0:-42.4, x1:-36, fx:-43.6, rx:-46.4, ty:40, sx:-7.5, sz:10, top:62, jy:45, fy:54.5};   // fy: H13 final filter on the stack
 var EXR=[[P_HR_EXH.x+0.1,P_HR_EXH.y,P_HR_EXH.z],[-48.4,P_HR_EXH.y,P_HR_EXH.z],[-48.4,P_HR_EXH.y,-21],[-48.4,BYP.jy,-21],
          [BYP.sx,BYP.jy,-21],[BYP.sx,BYP.jy,BYP.sz-0.8]];
 var HX=-46.5, HY=11;                                   // fresh-air header line
@@ -845,8 +845,9 @@ duct('Exhaust main: clean room → DV-101',[[-1.75,EXY,EXZ],[DVX+1.4,EXY,EXZ]],0
 duct('Exhaust: DV-101 → air-pump unit (Cu core)',[[DVX-1.4,EXY,EXZ],[-27.2,EXY,EXZ],[-27.2,P_HR_EXIN.y,EXZ],[P_HR_EXIN.x+0.45,P_HR_EXIN.y,EXZ]],0.75,null,null,null,LANE);
 /* the exhaust bypass climbs from DV-101 to FAN-103B on a shelf beside the fresh-air compressor (serviced from the
    outdoor-wall side); its discharge rises and runs to the one roof stack at the front-right, far from the fresh-air
-   intake (a contaminated discharge must never be drawn back into the fresh air). There is no second filter on the
-   bypass: every bit of exhaust has already passed an H14 BIBO exhaust terminal before DV-101. */
+   intake (a contaminated discharge must never be drawn back into the fresh air). Every bit of exhaust has already
+   passed an H14 BIBO exhaust terminal at the room wall before DV-101; above the roof, after both routes have joined,
+   the H13 final filter on the stack cleans it once more before it leaves. */
 duct('Exhaust bypass: DV-101 → FAN-103B',[[DVX,EXY+1.4,EXZ],[DVX,BYP.y,EXZ],[BYP.x0,BYP.y,BYP.z]],0.75,null,null,null,LANE);
 duct('Bypass discharge: FAN-103B → roof stack',[[BYP.fx-1.2,BYP.y,BYP.z],[BYP.rx,BYP.y,BYP.z],[BYP.rx,BYP.ty,BYP.z],[BYP.sx,BYP.ty,BYP.z],
   [BYP.sx,BYP.ty,BYP.sz],[BYP.sx,BYP.top,BYP.sz]],0.75,null,null,null,LANE);
@@ -877,6 +878,16 @@ var DVBLADE;
   var mo=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,1.6,20),MR.alu); mo.rotation.x=Math.PI/2; at(mo,BYP.fx,BYP.y,BYP.z+3.0); fb.add(mo);
   exhSafe.add(fb);
   var cap=new THREE.Mesh(new THREE.ConeGeometry(2.2,1.4,4),MR.steel); cap.rotation.y=Math.PI/4; at(cap,BYP.sx,BYP.top+1.6,BYP.sz); tag(cap,'Exhaust stack rain cap');
+  /* H13 final filter on the common stack, above the roof: both exhausts (Cu core and bypass) pass it last.
+     Bag-in/bag-out housing, the bag ring on the front; tapered inlet and outlet to the stack */
+  var fh=new THREE.Group(); tag(fh,'Stack H13 final filter (BIBO housing)');
+  fh.add(at(box(6,5,6,MR.steel),BYP.sx,BYP.fy,BYP.sz));
+  [-1,1].forEach(function(d){ var t=new THREE.Mesh(new THREE.CylinderGeometry(d<0?2.9:1.2,d<0?1.2:2.9,1.2,4),MR.steel); t.rotation.y=Math.PI/4;
+    at(t,BYP.sx,BYP.fy+d*3.1,BYP.sz); fh.add(t); });
+  fh.add(at(box(4.6,3.6,0.3,MR.white),BYP.sx,BYP.fy,BYP.sz+3.15));                       // access cover
+  var rg=new THREE.Mesh(new THREE.TorusGeometry(1.2,0.25,8,20),MR.black); at(rg,BYP.sx,BYP.fy,BYP.sz+3.4); fh.add(rg);   // bag ring
+  fh.add(at(box(0.4,0.4,0.4,std(new THREE.Color('#1f9d55'),{m:0.1,r:0.5})),BYP.sx+2.6,BYP.fy+2.1,BYP.sz+3.1));        // H13 grade tag
+  exhSafe.add(fh);
   var st=new THREE.Group(); tag(st,'FAN-103B wall shelf');                         // on the outdoor wall, beside FAN-101
   st.add(at(box(8,0.5,6.6,MR.alu),-45.2,BYP.y-3.25,BYP.z));
   st.add(at(box(0.5,5.5,6.6,MR.alu),-BX+TH+0.25,BYP.y-5.75,BYP.z));
@@ -2061,7 +2072,7 @@ var RIGLABELS=[
   {text:'HMI-101 touch screen',sub:'7-inch · every set point',a:W(-38,46.8,BZ+2),o:W(-6,6,6),tier:'plant'},
   {text:'Main controller PCB',sub:'ESP32-S3 · 3 × ACS712 current',a:W(-21,PCB.y1,PCB.z+0.3),o:W(3,7,3),tier:'plant'},
   {text:'PCB wiring harness',sub:'flat FR4 strips, no loose wires',a:W(-8,TH+0.3,-14),o:W(18,-4,-6),tier:'plant',wire:true},
-  {text:'Exhaust outlet: common roof stack',sub:'both exhausts · rain cap · far from the fresh-air intake',a:W(BYP.sx,BYP.top+2.3,BYP.sz),o:W(6,3,6)},
+  {text:'Exhaust outlet: common roof stack',sub:'both exhausts · H13 final filter · rain cap · far from the fresh-air intake',a:W(BYP.sx,BYP.top+2.3,BYP.sz),o:W(6,3,6)},
   {text:'Acrylic enclosure',sub:'1000 × 500 × 500 mm · 5 mm PMMA',a:W(BX,BY,BZ),o:W(8,2,8)},
   {text:'Vial filling machine',sub:'along the right wall · open RABS under the LAF',a:FW(44,VF.deck+8.4,VF.z0),o:W(-6,9,-6)},
   {text:'Pass box',sub:'material transfer · interlocked doors + UV',a:W((PBX.x0+PBX.x1)/2,PBX.y1+0.3,BZ),o:W(-8,7,6)},
@@ -2285,8 +2296,8 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<path class="ln lf" d="M190 110H375" stroke-dasharray="4 4" opacity=".55"/><text x="282" y="104" text-anchor="middle" class="lb">bypass (baseline)</text>'+
  /* supply */
  '<path class="ln lm" d="M400 110H880"/><path class="ln lm" d="M880 110H902V40H1060V60M972 40V60"/>'+
- /* exhaust: room → exhaust HEPA (H14 BIBO terminals: all return air is filtered here) → PT-102 → DV-101 three-way valve →
-    air-pump unit → common stack. Contaminated case: DV-101 flips → FAN-103B → along the bottom → the same common
+ /* exhaust: room → exhaust HEPA (H14 BIBO terminals at the room wall: all return air is filtered here) → PT-102 → DV-101
+    three-way valve → air-pump unit → H13 final filter → common stack. Contaminated case: DV-101 flips → FAN-103B → along the bottom → the same common
     stack (one outlet, one rain cap). The bypass route is always drawn: grey dashed on standby, solid pink while
     DV-101 is on it; the normal exhaust is orange. */
  '<path class="ln lr" d="M930 196H905V205H640" id="m-exm"/><path class="ln lr" d="M640 205H355" id="m-exa"/><path class="ln lr" d="M215 205H34" id="m-exb"/>'+
@@ -2304,7 +2315,7 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  '<path d="M265 160l40 40M305 160l-40 40" stroke="var(--copper,#b9712f)" stroke-width="3"/>'+
  '<rect x="238" y="194" width="12" height="22" fill="var(--refrig)" opacity=".55"/>'+
  '<text x="322" y="182" class="val" id="m-hr">–</text>'+
- '<text x="8" y="184" class="lb">Exhaust</text><text x="8" y="198" class="lb">stack</text>'+
+ '<text x="8" y="160" class="lb">Exhaust</text><text x="8" y="174" class="lb">stack</text>'+
  '<rect class="tag" x="116" y="170" width="80" height="30" rx="4"/><text x="122" y="182" class="lb">TT-108</text><text x="122" y="195" class="val" id="m-tt108">–</text>'+
  /* AHU: 100 % fresh air, no mixing box, no core */
  '<rect class="unit" x="400" y="66" width="480" height="96" rx="6"/><text x="408" y="60" class="lb">AHU · 100 % fresh air</text>'+
@@ -2333,10 +2344,12 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  /* exhaust safety: PT-102, DV-101, FAN-103B bypass */
  '<rect class="tag" x="790" y="219" width="108" height="32" rx="4" id="m-pt102b"/><text x="798" y="232" class="lb">PT-102 exhaust</text><text x="798" y="246" class="val" id="m-pt102">–</text>'+
  '<rect class="tag" x="680" y="219" width="96" height="32" rx="4"/><text x="688" y="232" class="lb">TT-107 exhaust</text><text x="688" y="246" class="val" id="m-tt107">–</text>'+
- /* exhaust HEPA before DV-101: every bit of return air is filtered (H14) before it reaches the air pump or, if
-    contaminated, goes out through the FAN-103B bypass */
- '<rect x="846" y="196" width="48" height="18" class="box"/><path d="M850 199l8 4-8 4 8 4M862 199l8 4-8 4 8 4M874 199l8 4-8 4 8 4" stroke="var(--ink-dim)" fill="none"/>'+
- '<text x="870" y="190" text-anchor="middle" class="lb">Exhaust H14</text>'+
+ /* exhaust HEPA at the room wall (the H14 BIBO exhaust terminals): every bit of return air is filtered before it reaches
+    the air pump or, if contaminated, the FAN-103B bypass. The H13 final filter on the common stack is the last stage. */
+ '<rect x="922" y="184" width="16" height="24" class="box"/><path d="M926 187l8 3-8 3 8 3-8 3 8 3-8 3" stroke="var(--ink-dim)" fill="none"/>'+
+ '<text x="916" y="181" text-anchor="end" class="lb">Exhaust H14 ×3</text>'+
+ '<rect x="12" y="196" width="18" height="18" class="box"/><path d="M15 199l12 3-12 3 12 3-12 3" stroke="var(--ink-dim)" fill="none"/>'+
+ '<text x="8" y="190" class="lb">H13 final</text>'+
  /* DV-101 three-way valve: inlet from the room (right), port to the Cu core (left), port to the bypass (down).
     Open ports carry the stream colour, the shut port is solid grey; the vane flips from the core port to the bypass port. */
  '<path class="vp n" id="m-v3i" d="M654 196L654 214L640 205Z"/><path class="vp n" id="m-v3a" d="M626 196L626 214L640 205Z"/>'+
@@ -2687,14 +2700,14 @@ function drawAlarms(){
 /* Contamination containment strategy: the barriers, each with its live state */
 var BARRIERS=[
   {t:'Pressure cascade',d:'The clean room is held above the plant room and the lab, so any leak flows outward and outside air cannot get in. PDT-101 drives the exhaust fans (L7).'},
-  {t:'100 % fresh air, BIBO HEPA on every terminal',d:'Once-through fresh air only: nothing is recirculated. Pre-filter, panel and ePM1 bag filters and an H13 HEPA in the AHU, each watched by its own ΔP transmitter (PDT-103, 104, 105, 102); PT-103 counts the supply air after the AHU HEPA, before the clean room. Then an H14 bag-in/bag-out HEPA at every supply terminal (3 ceiling terminals, LAF hood) and every exhaust terminal (2 in the partition, 1 low on the right wall). Used filters are bagged out without being touched.'},
+  {t:'100 % fresh air, BIBO HEPA on every terminal',d:'Once-through fresh air only: nothing is recirculated. Pre-filter, panel and ePM1 bag filters and an H13 HEPA in the AHU, each watched by its own ΔP transmitter (PDT-103, 104, 105, 102); PT-103 counts the supply air after the AHU HEPA, before the clean room. Then an H14 bag-in/bag-out HEPA at every supply terminal (3 ceiling terminals, LAF hood) and every exhaust terminal (2 in the partition, 1 low on the right wall), and an H13 BIBO final filter on the common exhaust stack. Used filters are bagged out without being touched.'},
   {t:'Dilution and recovery',d:'A high air-change rate dilutes what people and the process shed. Recovery to 1 % of a peak takes 4.6 ÷ ACH hours.'},
   {t:'LAF first air at the fill point (Grade A)',d:'The filler runs under its own LAF hood (H14 BIBO, fed with 100 % fresh air). A 40 × 40 mm first-air nozzle blows it straight down onto the needles at about 0.42 m/s (EU GMP Annex 1 guidance 0.36–0.54 m/s). Down-flow first air reaches the needles before anything else, then sweeps down and away.'},
   {t:'Operator and product protection: down-flow over the operator',d:'Ceiling terminals 2 + 3 blow clean air down over the operator; exhaust terminal 3 at the foot of the wall behind the operator takes it straight out, so what the operator sheds goes down and away from the filler. The RABS barrier and the LAF hood keep product dust away from the operator\'s breathing zone.'},
   {t:'Material transfer through the pass box',d:'Two interlocked doors that never open together, with a UV cycle between them. The clean room is never open to the lab.'},
   {t:'People: gowning and glove ports',d:'Grade B gown: hood, goggles, mask, overshoes, sterile gloves. Hands enter the RABS only through the glove ports; no open-door interventions.'},
   {t:'Heat recovery without cross-contamination',d:''},
-  {t:'Contaminated exhaust: PT-102 → DV-101 → bypass',d:'Every bit of exhaust is filtered once by the H14 BIBO exhaust terminals before PT-102 and DV-101. PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust bypasses the air pump through FAN-103B to the common roof stack and never goes through the Cu core, so nothing can cross into the fresh air; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the bypass.'},
+  {t:'Contaminated exhaust: PT-102 → DV-101 → bypass',d:'Every bit of exhaust is filtered by the H14 BIBO exhaust terminals at the room wall before PT-102 and DV-101, and again by the H13 final filter on the common stack, whichever route it takes. PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust bypasses the air pump through FAN-103B to the common roof stack and never goes through the Cu core, so nothing can cross into the fresh air; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the bypass.'},
   {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room (indicative SPS30s). Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify. The ISO 14644-1 classification uses a calibrated ISO 21501-4 counter through SP-101 (fill point), SP-103 (room) and SP-102 (filtered return).'}
 ];
 var LIMITS=[['A','3 520','29','3 520','29','ISO 5'],['B','3 520','29','352 000','2 930','ISO 7'],

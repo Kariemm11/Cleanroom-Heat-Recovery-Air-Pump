@@ -8,8 +8,8 @@
      → panel filter → bag filter → pre-heat coil → cooling coil → reheat coil → supply fan → H13 HEPA
      → supply riser (supply-air station: TT/MT-105, PDT-107, PT-103) → bag-in/bag-out HEPA terminals
      (3 ceiling + LAF hood) → clean room
-     clean room → BIBO HEPA exhaust terminals → PT-102 → DV-101 diverter ─┬─ Cu plate core (exhaust lane) → exhaust-air coil → FAN-103 → common roof stack
-                                                                          └─ bypass → FAN-103B → common roof stack
+     clean room → BIBO HEPA exhaust terminals → PT-102 → DV-101 diverter ─┬─ Cu plate core (exhaust lane) → exhaust-air coil → FAN-103 ─┬─ H13 final filter → common roof stack
+                                                                          └─ bypass → FAN-103B ─────────────────────────────────┘
 
    The copper plate core (Ra ≤ 0.8 µm) keeps the two streams apart: the exhaust only pre-cools
    (summer) or pre-heats (winter) the fresh air through the plates. If PT-102 sees particles in the
@@ -54,7 +54,9 @@
 
   /* rig hardware ratings (12/24 V DC components) */
   var HW = {
-    sfQ: 18, faQ: 12, efQ: 12,          // m³/h at 100 % speed
+    sfQ: 18, faQ: 12, efQ: 9.6,         // m³/h at 100 % speed. Exhaust: 12 m³/h through the terminals and core alone; the H13
+                                        // final filter on the stack raises the mid-life path from 525 to ≈ 820 Pa, so the same
+                                        // fan gives 12 × √(525 / 820) ≈ 9.6 m³/h (fan laws) and runs faster for the same flow
     sfP: 8, faP: 14, efP: 6,            // W at 100 % speed (one exhaust fan runs: FAN-103, or FAN-103B on the bypass)
     phQ: 45, ccQ: 90, rhQ: 30,          // coil capacities, W thermal (100 % fresh air: sized for the summer latent load)
     sfP0: 1763,                         // FAN-102 shut-off pressure at 100 % speed, Pa (build-pack 07 §12 selection)
@@ -258,7 +260,7 @@
     var load = clamp(P.fload / 100, 0, 1.5), wetCoil = !winter && x.Qcc > 0.5;
     x.Qsup = lag(x.Qsup, supplyFlow(A.sf, load, wetCoil, x.dp), dt, 1.2);
     x.Qfa  = lag(x.Qfa,  HW.faQ * A.fa, dt, 1.2);
-    x.Qex  = lag(x.Qex,  HW.efQ * A.ef, dt, 1.2);                      // the bypass has no filter: about the core path's resistance
+    x.Qex  = lag(x.Qex,  HW.efQ * A.ef, dt, 1.2);                      // the bypass (no core) has about the core path's resistance
     var Qsup = x.Qsup, Qfa = Qsup, Qexr = x.Qex, f = 1;
     // room pressure: supply in, exhaust + leakage out (quasi-static)
     // an open door (about 180 × 340 mm) passes ≈170 m³/h per √Pa: the room pressure falls to almost nothing
@@ -375,11 +377,11 @@
     var capture = 0.99 * clamp(Qsup / Math.max(0.6 * P.flow, 0.1), 0, 1);      // first-air sweep over the needles
     var CA = Csup + (1 - capture) * x.Cp + 250;                                // + a little from vial handling
     var r5 = 0.02;                                                             // ≥5 µm share of particles shed by people
-    // exhaust: through the H14 BIBO exhaust terminals (a leaking one lets 2 % through), then PT-102. These are the
-    // only exhaust filters: on the bypass the air leaves through FAN-103B and the stack without a second filter.
+    // exhaust: through the H14 BIBO exhaust terminals (a leaking one lets 2 % through), then PT-102. Both routes (Cu core
+    // or FAN-103B bypass) then leave through the H13 final filter on the common stack (≥ 99.95 %): the discharge.
     var Cexh = x.Cp * (m.hepaLeak ? 0.02 : 5e-5);
     if (m.exContam) Cexh = Math.max(Cexh, 2e4);                   // contaminated-exhaust scenario: well over the trip level
-    var Cdis = div ? Cexh * 5e-5 : Cexh;
+    var Cdis = Cexh * 5e-4;
 
     /* ---- electrical power ---- */
     var fan = function (u, pmax, idle) { return u > 0.001 ? idle + pmax * Math.pow(u, 3) : 0; };

@@ -50,7 +50,7 @@ Fan and actuator ratings used by the model (rig hardware at 100 % output):
 |---|---|
 | FAN-102 supply fan | 18 m³/h free air and 1763 Pa shut-off at 100 % speed; total efficiency 0.2, idle 0.3 W |
 | FAN-101 fresh-air compressor | 12 m³/h, 14 W |
-| FAN-103 / FAN-103B exhaust fan (one runs at a time) | 12 m³/h, 6 W |
+| FAN-103 / FAN-103B exhaust fan (one runs at a time) | 9.6 m³/h, 6 W |
 | Pre-heat coil (air-pump condenser, winter) | 45 W |
 | Cooling coil (air-pump evaporator, summer) | 90 W |
 | Reheat (PTC + desuperheater) | 30 W PTC |
@@ -178,8 +178,8 @@ recovery to 1 % (100:1):  t = ln(100) / ACH = 4.6 / ACH  [h]
 exhaust after the H14 BIBO exhaust terminals (PT-102):  C_ex = C · (1 − η_H14)   (a leaking terminal: C · 0.02)
 to atmosphere:  C_dis = C_ex (to the air pump, or on the bypass: already H14-filtered at the terminals)
 ```
-**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above 1 000 /m³ for 5 s, DV-101 throws to the FAN-103B bypass; it returns to the air pump only after 60 s below 300 /m³. Normal running gives C_ex ≈ 6.0 /m³. Test case, a powder release at the filler of 10000000 particles/min for 60 s: the room peaks at 65000000 /m³ and PT-102 at 3 186 /m³; DV-101 throws 28 s after the start and the exhaust returns to the air pump after 4.5 min. While diverted, the discharge has passed one H14 stage (the BIBO exhaust terminal) and never touches the Cu core, so nothing can cross into the fresh air. 
-**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B on the bypass, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, with a rain cap on top. On the rig the stack outlet is ≈ 606 mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.
+**Contaminated exhaust (L3, DV-101).** PT-102 reads C_ex. Above 1 000 /m³ for 5 s, DV-101 throws to the FAN-103B bypass; it returns to the air pump only after 60 s below 300 /m³. Normal running gives C_ex ≈ 6.0 /m³. Test case, a powder release at the filler of 10000000 particles/min for 60 s: the room peaks at 65000000 /m³ and PT-102 at 3 186 /m³; DV-101 throws 28 s after the start and the exhaust returns to the air pump after 4.5 min. While diverted, the discharge has passed the H14 BIBO exhaust terminal and then the H13 final filter on the stack (the same two stages as the normal exhaust), and never touches the Cu core, so nothing can cross into the fresh air. 
+**Where the openings are.** The fresh-air intake (FAN-101 and its louvre) is the only opening in the outdoor wall, at the back-left. Both exhausts, FAN-103 after the Cu core and FAN-103B on the bypass, leave through **one vertical roof stack** at the front-right of the plant room, each through a backdraft damper, and after they join, through an H13 bag-in/bag-out final filter above the roof, with a rain cap on top. On the rig the stack outlet is ≈ 606 mm from the intake; at full scale keep a hazardous exhaust outlet at least 10 m from any outdoor-air intake (ASHRAE 62.1, Class 4 air) and discharge it vertically, above the roof, so it cannot be drawn back into the fresh air.
 
 Default shedding G = 12 000 /min = 720 000 /h. So C* ≈ G / Q_sup = 120 000 /m³ (Grade B in operation, limit 352 000). The model gives 120 888 /m³ in the room and 1 459 /m³ at the fill point (Grade A limit 3 520). Recovery 100:1 takes 4.4 min. EU GMP Annex 1 guides 15–20 min.
 
@@ -275,10 +275,10 @@ annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000
 | FAN-102 speed (%) / pressure rise PDT-106 (Pa) / power (W) | 62 / 485 / 4.4 | 62 / 492 / 4.4 | 62 / 486 / 4.4 | 62 / 493 / 4.4 |
 | Filter ΔP pre / panel / bag / H13 (Pa) | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 | 40 / 40 / 80 / 145 |
 | Supply duct PDT-107 (Pa) / after the AHU HEPA PT-103 (/m³) | 145 / 327 | 146 / 319 | 146 / 323 | 146 / 323 |
-| Electrical power, rig (W) | 13.6 | 36.8 | 16.7 | 43.3 |
-| Electrical power, baseline twin (W) | 45.9 | 48.5 | 62.1 | 52.7 |
+| Electrical power, rig (W) | 14.1 | 37.4 | 17.2 | 43.9 |
+| Electrical power, baseline twin (W) | 46.4 | 49.0 | 62.7 | 53.3 |
 | Saving | 70 % | 24 % | 73 % | 18 % |
-| CO₂ (g/h) rig / baseline | 6.8 / 22.9 | 18.4 / 24.2 | 8.3 / 31.1 | 21.7 / 26.4 |
+| CO₂ (g/h) rig / baseline | 7.1 / 23.2 | 18.7 / 24.5 | 8.6 / 31.3 | 21.9 / 26.6 |
 | Compressor output u_cmp | 0.17 | 0.83 | 1.00 | 1.00 |
 | Active alarms | none | none | A05 | none |
 
@@ -286,16 +286,16 @@ annual = P × h_year / 1000 [kWh]        scale-up to a 5 000 m³/h AHU:  × 5000
 
 | Season | Recovery on (W) | Baseline test (W) | Measured saving | Twin's baseline (W) |
 |---|---|---|---|---|
-| Winter design | 13.6 | 45.9 | 70 % | 45.9 |
-| Summer design | 36.8 | 48.2 | 24 % | 48.5 |
+| Winter design | 14.1 | 46.4 | 70 % | 46.4 |
+| Summer design | 37.4 | 48.8 | 23 % | 49.0 |
 
 The twin matches the baseline test within 0.2 W. In summer the baseline coil sees outdoor air, not air pre-cooled by the Cu core: while the RH limit holds the coil (wet coil), the same moisture removal needs the same surface temperature, so with the bypass factor the baseline air leaves the coil BF·(T_mb − TT109) warmer and needs that much less reheat. Taking the recovery run's coil leaving temperature and reheat as the baseline's would overstate the baseline by ≈ 3 W (≈ 6 %) at the summer design point.
 
-**Exhaust held on the bypass** (DV-101 thrown, e.g. after a release): winter supply 15.1 °C with 41.0 W (compressor locked out, PTC only; alarms A07); summer supply 37.2 °C with 11.0 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
+**Exhaust held on the bypass** (DV-101 thrown, e.g. after a release): winter supply 15.1 °C with 41.5 W (compressor locked out, PTC only; alarms A07); summer supply 37.2 °C with 11.5 W (compressor locked out too: its condenser has no exhaust air, so the supply drifts up; a production plant needs backup cooling for this case). Recovery and the energy saving stop while diverted, which is the price of keeping contaminated air out of the air pump.
 
 At −10 °C the evaporator reaches the frost limit (alarm A05). The air pump is capped, the coil leaves at 14.1 °C instead of 21.0 °C, and the PTC reheat makes up the difference (2.7 W). For colder climates add a defrost cycle (reverse the 4-way valve for 2–3 min when TT-108 < −3 °C) or electric pre-heat of the exhaust.
 
-Yearly at the winter design point and 8760 h: rig 119 kWh vs baseline 402 kWh. At 0.5 kg/kWh that is 59.4 vs 200.9 kg CO₂ per year.
+Yearly at the winter design point and 8760 h: rig 124 kWh vs baseline 407 kWh. At 0.5 kg/kWh that is 61.8 vs 203.3 kg CO₂ per year.
 
 ## 11. Duct sizing
 
@@ -392,9 +392,10 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 | Exhaust-air coil | 20.0 | 20.0 | 20.0 | exhaust-air coil (evaporator) |
 | Exhaust duct to the roof stack | 51.8 | 51.8 | 51.8 |  |
 | Backdraft damper | 5.0 | 5.0 | 5.0 | backdraft damper, open |
+| H13 final filter (common stack) | 145.0 | 297.5 | 450.0 | H13 BIBO final filter on the common stack, same size as the AHU HEPA |
 | Common stack + rain cap | 6.0 | 6.0 | 6.0 | rain cap |
 | Less: clean-room pressure | -15.0 | -15.0 | -15.0 |  |
-| **Total** | **305.0** | **525.0** | **745.0** |  |
+| **Total** | **450.0** | **822.5** | **1195.0** |  |
 
 **FAN-103B exhaust fan (bypass): clean room → BIBO exhaust terminal → DV-101 → FAN-103B → roof stack** at Q = 5.50 m³/h
 
@@ -407,16 +408,17 @@ Filters are rated **clean**, at **mid-life** (halfway to final) and at **final**
 | Exhaust bypass (duct) | 17.2 | 17.2 | 17.2 |  |
 | Backdraft damper | 5.0 | 5.0 | 5.0 | backdraft damper, open |
 | Bypass discharge + common stack (duct) | 53.4 | 53.4 | 53.4 |  |
+| H13 final filter (common stack) | 145.0 | 297.5 | 450.0 | H13 BIBO final filter on the common stack, same size as the AHU HEPA |
 | Rain cap | 6.0 | 6.0 | 6.0 | rain cap |
 | Less: clean-room pressure | -15.0 | -15.0 | -15.0 |  |
-| **Total** | **220.0** | **385.0** | **550.0** |  |
+| **Total** | **365.0** | **682.5** | **1000.0** |  |
 
 | Fan | Duty point (mid-life) | Must also reach (final, full speed) | Selection |
 |---|---|---|---|
 | FAN-102 supply | 6.00 m³/h at 950 Pa | 6.00 m³/h at 1 408 Pa | 24 V DC centrifugal (radial) blower, PWM + tach. Shut-off pressure ≥ 1 760 Pa, free air ≥ 18 m³/h |
 | FAN-101 fresh-air compressor | 6.00 m³/h at 296 Pa | 6.00 m³/h at 406 Pa | 24 V DC centrifugal blower, PWM + tach. Shut-off ≥ 508 Pa, free air ≥ 12 m³/h |
-| FAN-103 exhaust (air-pump unit) | 5.50 m³/h at 525 Pa | 5.50 m³/h at 745 Pa | 24 V DC blower ≥ 931 Pa shut-off, PWM + tach |
-| FAN-103B exhaust (bypass) | 5.50 m³/h at 385 Pa | 5.50 m³/h at 550 Pa | 24 V DC blower ≥ 687 Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path |
+| FAN-103 exhaust (air-pump unit) | 5.50 m³/h at 823 Pa | 5.50 m³/h at 1 195 Pa | 24 V DC blower ≥ 1 494 Pa shut-off, PWM + tach |
+| FAN-103B exhaust (bypass) | 5.50 m³/h at 683 Pa | 5.50 m³/h at 1 000 Pa | 24 V DC blower ≥ 1 250 Pa shut-off, same PWM as FAN-103; DV-101's end switch powers the fan of the open path |
 
 The supply path is the hardest duty, because four filter stages are in series (panel, bag, H13 and the H14 BIBO terminal). If the blower you find cannot reach 1 408 Pa, change the filters earlier: panel at 100 Pa, bag at 160 Pa, both HEPAs at 300 Pa (set the A09 limit to 300). That brings the final point down to **968 Pa**, which 75–97 mm high-pressure 24 V blowers can reach. Read each BIBO terminal's ΔP on its gauge port at every filter check.
 
@@ -425,11 +427,11 @@ The simulator runs FAN-102 on exactly this curve (p₀ = 1763 Pa, Q_free = 18 m�
 
 ## 13. Actuator sizing
 
-**DV-101 exhaust diverter.** A two-way blade in a tee at the end of the exhaust main (section 16.0 × 22.0 mm). The worst close-off pressure is the higher fan path at its final point, 745 Pa.
+**DV-101 exhaust diverter.** A two-way blade in a tee at the end of the exhaust main (section 16.0 × 22.0 mm). The worst close-off pressure is the higher fan path at its final point, 1 195 Pa.
 ```
-aerodynamic torque   T_a ≈ ΔP · A · c / 4 = 745 · 0.000352 · 0.022 / 4 = 0.00144 N·m
+aerodynamic torque   T_a ≈ ΔP · A · c / 4 = 1 195 · 0.000352 · 0.022 / 4 = 0.00231 N·m
 seal torque          T_s ≈ 5 N·m per m² of blade × 2 seats = 0.00352 N·m      linkage ≈ 0.02 N·m
-required             T = 0.025 N·m   → with ×3 margin 0.0749 N·m
+required             T = 0.0258 N·m   → with ×3 margin 0.0775 N·m
 ```
 Any 24 V **spring-return** on/off damper actuator has far more torque than this (the smallest are about 1–2 N·m). Choose one with a spring-return time ≤ 20 s and a built-in **SPDT auxiliary switch** (Belimo TF24-S class). Energised = exhaust to the air pump; de-energised (power cut, RUN off, controller fault) = spring to the bypass, the safe position. The firmware drives it from GPIO21 through a logic MOSFET with a flyback diode; the auxiliary switch routes the exhaust-fan supply to FAN-103 or FAN-103B, so the fan that runs is always the one on the open path.
 

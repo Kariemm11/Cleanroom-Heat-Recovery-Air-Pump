@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-16-3';
+var BUILD='2026-12-17-1';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -1420,6 +1420,39 @@ var PT={x:30,y:16,z:-BZ+TH+0.8};
   ctrl.add(g);
 })();
 
+/* ------------------------------------------------ GMP classification sample ports SP-101 + SP-102 */
+/* Two capped bulkhead ports (Ø12 mm holes) in the back wall for a calibrated ISO 21501-4 particle counter that stays
+   outside the box. SP-101 takes the sample from a probe at the fill point, beside the PT-101 probe, facing the LAF
+   first air; SP-102 lets the counter's HEPA-filtered exhaust back in at low level near exhaust terminal 2, so the count
+   takes no air out of the room. Both stay capped when no counter is connected. */
+(function samplePorts(){
+  var capM=std(new THREE.Color('#dc2626'),{m:0.1,r:0.5});
+  function port(name,x,y){
+    var g=new THREE.Group(); tag(g,name); g.userData.asm='Clean room';
+    var body=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.55,2.4,16),MR.steel); body.rotation.x=Math.PI/2; g.add(at(body,x,y,-BZ+TH/2));
+    [-BZ+TH+0.18,-BZ-0.18].forEach(function(z){
+      var n=new THREE.Mesh(new THREE.CylinderGeometry(0.95,0.95,0.36,6),MR.steel); n.rotation.x=Math.PI/2; g.add(at(n,x,y,z)); });
+    var cap=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,0.6,16),capM); cap.rotation.x=Math.PI/2; g.add(at(cap,x,y,-BZ-1.15));
+    clean.add(g); return g;
+  }
+  var SP1={x:24,y:16}, SP2={x:8,y:10};
+  var g1=port('SP-101 sample port (ISO 21501-4 counter, fill point)',SP1.x,SP1.y);
+  // probe beside the PT-101 probe at the fill point, facing the first air, and its sample tube to SP-101
+  var pr=new THREE.Group(); tag(pr,'SP-101 fill-point sample probe');
+  pr.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.15,0.9,16,1,true),MR.steel),0,0.45,0));
+  pr.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,1.4,8),MR.steel),0,-0.7,0));
+  pr.position.copy(FW(36.8,VF.deck+2.6,-7.8)); g1.add(pr);
+  var p0=FW(36.8,VF.deck+1.2,-7.8);
+  var tube=new THREE.Mesh(new THREE.TubeGeometry(roundedPath([[p0.x,p0.y,p0.z],[p0.x-2.7,p0.y-0.3,p0.z],[p0.x-2.9,21.0,p0.z],
+    [p0.x-4.6,21.2,p0.z],[22.8,21.0,p0.z-4.2],[24.0,21.0,-20.0],[SP1.x,SP1.y,-22.6],[SP1.x,SP1.y,-BZ+TH+0.3]],0.9),90,0.14,8,false),
+    std(new THREE.Color('#fde7e7'),{m:0,r:0.4,t:true,o:0.85}));
+  tag(tube,'SP-101 sample tube'); g1.add(tube);
+  var g2=port('SP-102 return port (counter exhaust, HEPA-filtered)',SP2.x,SP2.y);
+  // short elbow inside that turns the returned air down, towards the low-level exhaust terminals
+  var el=new THREE.Mesh(new THREE.TubeGeometry(roundedPath([[SP2.x,SP2.y,-BZ+TH+0.3],[SP2.x,SP2.y,-BZ+TH+1.6],[SP2.x,SP2.y-1.8,-BZ+TH+1.6]],0.6),16,0.3,10,false),MR.steel);
+  tag(el,'SP-102 return elbow'); g2.add(el);
+})();
+
 /* ------------------------------------------------ containment zones (display only, not exported) */
 /* Each zone is a translucent volume with a floor footprint and a solid colour badge (GRADE A, GRADE B …).
    Badges keep a constant size on screen, like the sensor tags, and grow with the Large readings mode. */
@@ -2011,6 +2044,7 @@ var RIGLABELS=[
   {text:'Pass box',sub:'material transfer · interlocked doors + UV',a:W((PBX.x0+PBX.x1)/2,PBX.y1+0.3,BZ),o:W(-8,7,6)},
   {text:'Operator',sub:'under ceiling terminals 2 + 3 · down-flow to exhaust terminal 3',a:W(OPW.x,25.6,OPW.z),o:W(5,6,9)},
   {text:'Air particle sensor',sub:'PT-101 · room air + fill-point probe',a:W(PT.x,PT.y+2.1,PT.z),o:W(-2,18,4)},
+  {text:'Sample ports SP-101 + SP-102',sub:'ISO 21501-4 counter outside: fill-point probe + filtered return',a:W(16,16,-BZ),o:W(-9,-4,4)},
   {text:'24 V DC supply',sub:'feeds the PCB',a:W(-40,TH+3.2,-20),o:W(-5,-5,-4),tier:'aux'},
   {text:'Room T + RH',sub:'MT-106 · SHT31',a:W(44,24,-BZ+TH+1.2),o:W(4,6,4),tier:'aux'},
   {text:'Room pressure',sub:'PDT-101 · SDP810',a:W(TH/2+1.2,31.5,-19),o:W(5,5,-2),tier:'aux'}
@@ -2197,7 +2231,7 @@ var IO=[
   ['CT-102','Current: fans',function(){return f2(m.s.CT102)+' A';},'ACS712-05B on the PCB','ADC1_CH4 · GPIO5','in'],
   ['CT-103','Current: PTC reheat',function(){return f2(m.s.CT103)+' A';},'ACS712-05B on the PCB','ADC1_CH5 · GPIO6','in'],
   ['VT-101','DC bus voltage',function(){return f1(m.s.VT101)+' V';},'100 k / 10 k divider','ADC1_CH6 · GPIO7','in'],
-  ['PT-101','Airborne particles ≥0.5 / ≥5.0 µm: room · fill point',function(){return kfmt(m.s.PT101)+' · '+kfmt(m.s.PT101A)+' /m³';},'Laser particle counter, 2.83 L/min, 2-port manifold (room air + isokinetic fill-point probe)','I²C mux ch5 · 0x69','in'],
+  ['PT-101','Airborne particles ≥0.5 / ≥5.0 µm: room · fill point',function(){return kfmt(m.s.PT101)+' · '+kfmt(m.s.PT101A)+' /m³';},'Sensirion SPS30 ×2 (indicative), 2-port manifold: room air + fill-point probe. Classification: ISO 21501-4 counter via SP-101','I²C mux ch5 · 0x69','in'],
   ['PT-102','Exhaust particles ≥0.5 µm, before DV-101',function(){return kfmt(m.s.PT102)+' /m³ · trip '+kfmt(P.pxTrip);},'Sensirion SPS30 on the exhaust main (indicative)','I²C mux ch7 · 0x69','in'],
   ['ACH','Air changes per hour',function(){return f1(m.kpi.ach)+' /h';},'FT-102 ÷ clean-room volume','calculated','calc'],
   ['FAN-101','Fresh-air compressor speed',function(){return f0(m.act.fa*100)+' %';},'24 V BLDC centrifugal blower','PWM GPIO38 · tach GPIO10','out'],
@@ -2638,7 +2672,7 @@ var BARRIERS=[
   {t:'People: gowning and glove ports',d:'Grade B gown: hood, goggles, mask, overshoes, sterile gloves. Hands enter the RABS only through the glove ports; no open-door interventions.'},
   {t:'Heat recovery without cross-contamination',d:''},
   {t:'Contaminated exhaust: PT-102 → DV-101 → bypass',d:'Every bit of exhaust is filtered once by the H14 BIBO exhaust terminals before PT-102 and DV-101. PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust bypasses the air pump through FAN-103B to the common roof stack and never goes through the Cu core, so nothing can cross into the fresh air; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the bypass.'},
-  {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room. Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify.'}
+  {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room (indicative SPS30s). Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify. The ISO 14644-1 classification uses a calibrated ISO 21501-4 counter through SP-101 (sample) and SP-102 (filtered return).'}
 ];
 var LIMITS=[['A','3 520','29','3 520','29','ISO 5'],['B','3 520','29','352 000','2 930','ISO 7'],
             ['C','352 000','2 930','3 520 000','29 300','ISO 8'],['D','3 520 000','29 300','not set','not set','—']];
@@ -2649,7 +2683,7 @@ $('pane-ct').innerHTML='<div class="ct">'+
     .map(function(k){ return '<div class="ck"><div class="n">'+k[1]+'</div><div class="v" id="ct-k-'+k[0]+'">–</div><div class="d" id="ct-kd-'+k[0]+'">&nbsp;</div></div>'; }).join('')+'</div>'+
   '<div class="ct-list">'+BARRIERS.map(function(b,i){
     return '<div class="cbar"><span class="stt" id="ct-s-'+i+'">–</span><div><h5>'+(i+1)+' · '+esc(b.t)+'</h5><p id="ct-d-'+i+'">'+esc(b.d)+'</p></div><b id="ct-v-'+i+'">–</b></div>'; }).join('')+'</div>'+
-  '<p class="note" style="margin:6px 0 2px">Airborne particle limits per m³, EU GMP Annex 1 (2022) and ISO 14644-1. The rig\'s clean room is Grade B; the fill point under the RABS is Grade A.</p>'+
+  '<p class="note" style="margin:6px 0 2px">Airborne particle limits per m³, EU GMP Annex 1 (2022) and ISO 14644-1. The rig\'s clean room is Grade B; the fill point under the RABS is Grade A. The grades shown here come from the SPS30s and are indicative: the classification is done with a calibrated ISO 21501-4 counter through sample ports SP-101 + SP-102.</p>'+
   '<div style="overflow-x:auto"><table class="sens ct-lim"><thead><tr><th>Grade</th><th>At rest ≥0.5 µm</th><th>At rest ≥5.0 µm</th><th>In operation ≥0.5 µm</th><th>In operation ≥5.0 µm</th><th>ISO (in op.)</th><th>This rig now</th></tr></thead><tbody>'+
   LIMITS.map(function(r){ return '<tr><td class="tg">'+r[0]+'</td><td class="v">'+r[1]+'</td><td class="v">'+r[2]+'</td><td class="v">'+r[3]+'</td><td class="v">'+r[4]+'</td><td>'+r[5]+'</td><td class="v" id="ct-g-'+r[0]+'">—</td></tr>'; }).join('')+
   '</tbody></table></div></div>';

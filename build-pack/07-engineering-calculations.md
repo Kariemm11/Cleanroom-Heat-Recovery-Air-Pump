@@ -530,7 +530,7 @@ The flat FR4 harness strips carry signals on 0.25 mm tracks, plus 24 V and 0 V o
 | PDT-101 | Sensirion SDP810-125Pa (I²C 0x25) | ΔP = raw / scale (scale read from the sensor, 240 /Pa) | ±125 Pa; set point 15 Pa |
 | PDT-102 (H13 HEPA) | Sensirion SDP810-500Pa (I²C 0x25, mux 1 ch3) | ΔP = raw / scale (60 /Pa) | ±500 Pa; clean 145 Pa, alarm 450 |
 | PDT-103 / -104 / -105 (pre, panel, bag filter) | Sensirion SDP810-500Pa ×3 (I²C 0x25, mux 2 ch0–2) | as PDT-102 | ±500 Pa; clean 40 / 40 / 80 Pa, alarms 150 / 150 / 250 |
-| PDT-106 (FAN-102 pressure rise) | All Sensors DLHR-L10D (I²C 0x29, mux 2 ch3) | ΔP = 1.25 · (D − 0.5·2²⁴) / 2²⁴ · 20 inH₂O · 249.09 Pa/inH₂O (check against the datasheet) | ±2 490 Pa; clean 485 Pa, A18 below 149 Pa at 6 m³/h |
+| PDT-106 (FAN-102 pressure rise) | All Sensors DLHR-L10D (I²C 0x29, mux 2 ch3) | ΔP = 1.25 · (D − 0.5·2²⁴) / 2²⁴ · 20 inH₂O · 249.09 Pa/inH₂O; matches the datasheet span (±0.4·2²⁴ counts about the 0.5·2²⁴ offset): 0.1 / 0.5 / 0.9·2²⁴ = −10 / 0 / +10 inH₂O | ±2 490 Pa; clean 485 Pa, A18 below 149 Pa at 6 m³/h |
 | PDT-107 (supply duct before the clean room) | Sensirion SDP810-500Pa (I²C 0x25, mux 2 ch4) | as PDT-102, low port open to the plant room | ±500 Pa; clean 145 Pa |
 | PT-103 (supply air after the AHU HEPA) | Sensirion SPS30 on an isokinetic probe (I²C 0x69, mux 2 ch5) | as PT-101 | ≈ 327 /m³; A19 above 3 520 /m³; indicative only |
 | PT-101 (room), PT-101A (fill point) | Sensirion SPS30 ×2 (I²C 0x69) | N(≥0.5 µm) = (NC10 − NC0.5) · 10⁶ /m³;  N(≥5 µm) ≈ 0.57 · (NC10 − NC4.0) · 10⁶ | 0 … 3 000 /cm³; indicative only (see §18) |
@@ -539,6 +539,20 @@ The flat FR4 harness strips carry signals on 0.25 mm tracks, plus 24 V and 0 V o
 | VT-101 | 100 k / 10 k divider | V = 11 · V_adc | 0 … 30 V |
 
 The D6F-W output is **not linear**. The firmware uses a 6-point lookup table: 0.50 V at 0 m/s up to about 2.50 V at 4 m/s. Fill it from the curve in the datasheet, then **calibrate in place** against a reference anemometer or a bag-and-stopwatch flow test, and set k_p so that FT-102 reads the reference flow.
+
+**GMP classification (ISO 14644-1, EU GMP Annex 1).** The SPS30s are indicative only. The rig is classified with a calibrated ISO 21501-4 counter that stays outside the box, connected to sample port **SP-101** (probe at the fill point, beside the PT-101 probe, facing the LAF first air) and return port **SP-102** (the counter's HEPA-filtered exhaust back in at low level, near exhaust terminal 2). Both ports are Ø12 mm bulkheads in the back wall, capped when not in use.
+
+| Check | Small counter 2.83 L/min | Standard counter 28.3 L/min | Note |
+|---|---|---|---|
+| Air drawn from the room | 0.17 m³/h = 2.8 % of the supply | 1.70 m³/h = 28 % of the supply | supply 6.0 m³/h; SP-102 returns it, so the room balance is unchanged |
+| Grade A, ≥0.5 µm (3 520 /m³) | V ≥ 5.7 L → 2.0 min | V ≥ 5.7 L → 1.0 min | V = 20 / C · 1000 L, at least 2 L and 1 min |
+| Grade B at rest, ≥0.5 µm (3 520 /m³) | 2.0 min | 1.0 min | 5 µm not specified at rest |
+| Grade B in operation, ≥0.5 / ≥5 µm (352 000 / 2 930 /m³) | 2.4 min (5 µm decides) | 1.0 min | both channels in the same sample |
+| Locations | 1 per zone | 1 per zone | floor ≈ 0.25 m² (≤ 2 m² → 1, ISO 14644-1 Table A.1); fill point + room |
+
+**LAF speed.** The LAF carries 40 % of the supply, 2.4 m³/h through a 9.8 × 22.8 cm face: **0.03 m/s**. Annex 1 gives 0.36–0.54 m/s as a guidance value for Grade A unidirectional flow, which would need about 36 m³/h through the LAF alone. The scaled rig cannot reach it at its design airflow, so the Grade A classification rests on the particle counts and the smoke study, and the report states the measured speed as a scale deviation. For the same reason the probe cannot be truly isokinetic (45 mm at 2.83 L/min). That hardly matters at ≥0.5 µm, which follow the air; ≥5 µm counts are less exact, and Grade A has no 5 µm classification limit.
+
+**Which counter.** The 2.83 L/min counter suits the rig: it draws 2.8 % of the supply (L7 absorbs that even with SP-102 capped) and needs only a Ø12 mm probe. A 28.3 L/min counter must return its exhaust through SP-102, or the room loses about 28 % of its supply and the +15 Pa cascade drops.
 
 ## 17. Fit check: what fits inside the scaled AHU
 
@@ -568,7 +582,8 @@ The plant room is about 490 × 490 × 490 mm and the AHU fills only part of it, 
 - Cu core effectiveness ε (60 % by default). Measure T₁ with TT-109 and correct ε on the HMI. Check the plate roughness (Ra ≤ 0.8 µm) with a profilometer.
 - Room leakage k_leak: measure Q_leak at 15 Pa (fresh minus exhaust flow at steady state) and update `HW.leakK`.
 - Thermal mass C_room and envelope UA: run a step test (heater on, log TT-106) and fit the time constant τ = C/(UA + C_sup).
-- Particle sensors: the SPS30 is a low-cost optical sensor, good for trends and demonstrations. GMP classification needs an ISO 21501-4 counter at 28.3 L/min through the isokinetic probe.
+- Particle sensors: the SPS30s are low-cost optical sensors, good for trends, alarms and demonstrations, not for classification. Classify the rig with a calibrated ISO 21501-4 counter through SP-101 + SP-102 (§16, commissioning guide §8 step 5), and log PT-101 / PT-101A during each count to get each SPS30's correction factor.
+- PDT-106 (DLHR-L10D): the scaling matches the datasheet span and offset (§16). Still check the command byte, the status bits and the reading against a reference manometer across FAN-102.
 - COP model (half of Carnot): compare with the measured CT-101 power and coil duty (C_sup·ΔT across the coil).
 - Compressor size: see the reality check in §13.
 

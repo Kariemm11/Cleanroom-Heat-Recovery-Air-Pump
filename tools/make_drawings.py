@@ -28,6 +28,8 @@ PANELS = [
         ("hole", -294, 384, 3.4, 0, ""), ("hole", -126, 384, 3.4, 0, ""),
         ("hole", 425, 200, 3.4, 0, "MT-106 sensor M3"), ("hole", 455, 200, 3.4, 0, ""),
         ("rect", -17.5, 110, 19, 13.5, "exhaust collector C into the plant room 19 × 13.5"),
+        ("hole", 240, 160, 12, 0, "SP-101 sample port Ø12 (ISO 21501-4 counter, fill point)"),
+        ("hole", 80, 100, 12, 0, "SP-102 return port Ø12 (counter exhaust)"),
     ]),
     ("Left wall (outdoor side)", 1, (490, 490), "z-y", [
         ("hole", -140, 220, 38, 0, "fresh-air compressor intake Ø38"),

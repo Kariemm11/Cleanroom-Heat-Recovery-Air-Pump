@@ -100,8 +100,9 @@ bool sdpRead(uint8_t ch, float& dp) {
 // Start a single measurement (command 0xAA, sent as 0xAA 0x00 0x00), poll the status byte until the busy bit (bit 5)
 // clears, then read 7 bytes: status, 24-bit pressure, 24-bit temperature. No CRC: the status error bits are checked.
 // Pressure word → Pa: cfg::dlhrPa(), P [inH2O] = 1.25 · ((Pdig − 0.5·2^24) / 2^24) · 20 inH2O, × 249.0889 Pa/inH2O.
-// COMMISSIONING: check the command, the status bits and this conversion against the DLHR datasheet, and PDT-106
-// against a reference manometer across FAN-102, before A18 (supply-fan proving) is relied on.
+// The conversion matches the datasheet span and offset (see config.h). COMMISSIONING: check the command and the status
+// bits against the DLHR datasheet, and PDT-106 against a reference manometer across FAN-102, before A18 (supply-fan
+// proving) is relied on.
 bool dlhrRead(uint8_t ch, float& dp) {
   if (!muxSelect(ch)) return false;
   Wire.beginTransmission(DLHR_ADDR);

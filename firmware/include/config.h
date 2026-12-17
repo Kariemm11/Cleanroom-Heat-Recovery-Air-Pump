@@ -97,7 +97,8 @@ constexpr float SPS_GE5_FRACTION = 0.57f;
 
 // DLHR-L10D (PDT-106, ±10 inH2O differential) 24-bit pressure word → Pa:
 //   P [inH2O] = 1.25 · ((Pdig − 0.5·2^24) / 2^24) · FSS,  FSS = 20 inH2O (full-scale span),  1 inH2O = 249.0889 Pa
-// TO CHECK against the DLHR datasheet during commissioning (and PDT-106 against a reference manometer across FAN-102)
+// Matches the DLHR datasheet span (±0.4·2^24 counts about the 0.5·2^24 offset, differential parts): 0.1 / 0.5 / 0.9·2^24
+// = −10 / 0 / +10 inH2O. At commissioning, still check PDT-106 against a reference manometer across FAN-102.
 constexpr float DLHR_FSS_INH2O = 20.0f, PA_PER_INH2O = 249.0889f;
 constexpr float dlhrPa(uint32_t pdig) { return 1.25f * (((int32_t)pdig - 0x800000) / 16777216.0f) * DLHR_FSS_INH2O * PA_PER_INH2O; }
 

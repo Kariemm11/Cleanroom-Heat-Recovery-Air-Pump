@@ -11,7 +11,7 @@ This repository has two parts:
 |---|---|---|
 | **3D simulation** | An interactive, live-running digital twin with HMI, control loops, energy, CO₂, ACH, airborne particles and a contamination containment screen | [`index.html`](index.html) |
 | **Build pack** | Everything needed to build the real rig: wiring diagrams, I/O list, PCB and harness, electronics BOM, ESP32-S3 firmware, all equations and sizing (ducts, fans, actuators, refrigerant, electrics), build and commissioning guide, live monitor | [`build-pack/`](build-pack/), [`firmware/`](firmware/) |
-| **3D CAD design** | 3D **STEP** (SolidWorks), 3D **DWG** (AutoCAD) and 3D **DXF** of the whole rig, the plant system (AHU + air-pump unit working in parallel), every sub-assembly and every part (200 named, coloured parts in 9 sub-assemblies), plus 2D DXF views of all of them | [`cad/`](cad/) |
+| **3D CAD design** | 3D **STEP** (SolidWorks), 3D **DWG** (AutoCAD) and 3D **DXF** of the whole rig, the plant system (AHU + air-pump unit working in parallel), every sub-assembly and every part (205 named, coloured parts in 9 sub-assemblies), plus 2D DXF views of all of them | [`cad/`](cad/) |
 
 ![The rig in the simulator](docs/img/rig-overview.jpg)
 
@@ -70,9 +70,10 @@ The rig is designed for **hazardous material**:
 | PDT-107 | **Supply-duct static pressure** at the supply-air station | Sensirion SDP810-500Pa | I²C mux 2 ch4, 0x25 |
 | PT-103 | **Supply-air particles** ≥0.5 µm after the AHU HEPA (A19 above 3 520 /m³) | SPS30 at the supply-air station, isokinetic probe in the riser (indicative) | I²C mux 2 ch5, 0x69 |
 | TT-106 / MT-106 | Clean-room temperature + **humidity** | SHT31 | I²C mux 1 ch4, 0x44 |
-| PT-101 | **Airborne particles** ≥0.5 µm and ≥5.0 µm: room air and the Grade A fill point | Laser particle counter, 2-port sampling manifold, isokinetic probe at the needles | I²C mux 1 ch5–6, 0x69 |
+| PT-101 | **Airborne particles** ≥0.5 µm and ≥5.0 µm: room air and the Grade A fill point | SPS30 ×2 (indicative), 2-port sampling manifold, probe at the needles | I²C mux 1 ch5–6, 0x69 |
 | TT-107 | Exhaust air to the air pump | DS18B20 on the exhaust main | 1-Wire B · GPIO16 |
 | PT-102 | **Exhaust particles** ≥0.5 µm before DV-101 | SPS30 on the exhaust main (indicative) | I²C mux 1 ch7, 0x69 |
+| SP-101 / SP-102 | **GMP classification ports**: sample from the fill point / counter exhaust back in | Ø12 mm capped bulkheads in the back wall for a calibrated ISO 21501-4 counter (2.83 L/min) outside the box; see the commissioning guide §8 step 5 | not wired |
 | TT-108 | Exhaust after the air-pump coil | DS18B20 | 1-Wire B · GPIO16 |
 | CT-101 / 102 / 103 | **Current**: compressor / fans / PTC reheat | ACS712-05B on the PCB | ADC1_CH3-5 · GPIO4-6 |
 | VT-101 | DC bus voltage | 100 k / 10 k divider | ADC1_CH6 · GPIO7 |
@@ -200,7 +201,7 @@ At the defaults, the room reads about 121 000 /m³ (Grade B in operation) and th
 
 ## The CAD model (SolidWorks, AutoCAD)
 
-- [`cad/cleanroom-rig-assembly.step`](cad/cleanroom-rig-assembly.step) is the whole rig as an AP214 STEP file in **mm**. It has **9 sub-assemblies, 200 named parts (325 coloured bodies) and 1 530 solids**, and the overall size is 1057 × 626 × 561 mm (the height includes the HEPA-bypass roof stack; the depth includes collector C outside the back wall). It includes the PT-101 particle counter (probe, sample tube, PCB strip), the AHU's ΔP transmitters with their impulse tubes and sensor-hub board, the supply-air station (TT/MT-105, PDT-107, PT-103) and the R32 receiver, accumulator, filter-drier, sight glass and charging ports.
+- [`cad/cleanroom-rig-assembly.step`](cad/cleanroom-rig-assembly.step) is the whole rig as an AP214 STEP file in **mm**. It has **9 sub-assemblies, 205 named parts (332 coloured bodies) and 1 542 solids**, and the overall size is 1057 × 626 × 561 mm (the height includes the HEPA-bypass roof stack; the depth includes collector C outside the back wall). It includes the PT-101 particle counter (probe, sample tube, PCB strip), the AHU's ΔP transmitters with their impulse tubes and sensor-hub board, the supply-air station (TT/MT-105, PDT-107, PT-103) and the R32 receiver, accumulator, filter-drier, sight glass and charging ports.
 - [`cad/step/`](cad/step/) holds one STEP file per sub-assembly: enclosure, AHU, heat-recovery air-pump unit, fresh-air compressor, ductwork, clean room, exhaust safety (PT-102, DV-101, FAN-103B bypass), controls and HMI, PCB wiring harness.
 - [`cad/plant-system-AHU-and-air-pump-in-parallel.step`](cad/plant-system-AHU-and-air-pump-in-parallel.step) is **the plant on its own**: the AHU and the heat-recovery air-pump unit working in parallel on one R32 circuit, with the fresh-air compressor, the exhaust safety train and the ducts that join them.
 - [`cad/parts/`](cad/parts/) has **one STEP file per part** (201), sorted by sub-assembly.

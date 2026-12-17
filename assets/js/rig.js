@@ -2347,7 +2347,7 @@ $('pane-ov').innerHTML='<svg class="mimic" viewBox="0 0 1110 252" role="img" ari
  /* exhaust HEPA at the room wall (the H14 BIBO exhaust terminals): every bit of return air is filtered before it reaches
     the air pump or, if contaminated, the FAN-103B bypass. The H13 final filter on the common stack is the last stage. */
  '<rect x="922" y="184" width="16" height="24" class="box"/><path d="M926 187l8 3-8 3 8 3-8 3 8 3-8 3" stroke="var(--ink-dim)" fill="none"/>'+
- '<text x="916" y="181" text-anchor="end" class="lb">Exhaust H14 ×3</text>'+
+ '<text x="916" y="181" text-anchor="end" class="lb">Exhaust H14</text>'+
  '<rect x="12" y="196" width="18" height="18" class="box"/><path d="M15 199l12 3-12 3 12 3-12 3" stroke="var(--ink-dim)" fill="none"/>'+
  '<text x="8" y="190" class="lb">H13 final</text>'+
  /* DV-101 three-way valve: inlet from the room (right), port to the Cu core (left), port to the bypass (down).

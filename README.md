@@ -73,7 +73,7 @@ The rig is designed for **hazardous material**:
 | PT-101 | **Airborne particles** ≥0.5 µm and ≥5.0 µm: room air and the Grade A fill point | SPS30 ×2 (indicative), 2-port sampling manifold, probe at the needles | I²C mux 1 ch5–6, 0x69 |
 | TT-107 | Exhaust air to the air pump | DS18B20 on the exhaust main | 1-Wire B · GPIO16 |
 | PT-102 | **Exhaust particles** ≥0.5 µm before DV-101 | SPS30 on the exhaust main (indicative) | I²C mux 1 ch7, 0x69 |
-| SP-101 / SP-102 | **GMP classification ports**: sample from the fill point / counter exhaust back in | Ø12 mm capped bulkheads in the back wall for a calibrated ISO 21501-4 counter (2.83 L/min) outside the box; see the commissioning guide §8 step 5 | not wired |
+| SP-101 / SP-102 / SP-103 | **GMP classification ports**: fill-point sample / counter exhaust back in / room-centre sample | Ø12 mm capped bulkheads in the back wall for a calibrated ISO 21501-4 counter (2.83 L/min) outside the box; the counts give PT-101 / PT-101A their correction factors (`SET kpt101`, `SET kpt101a`); see the commissioning guide §8 step 5 | not wired |
 | TT-108 | Exhaust after the air-pump coil | DS18B20 | 1-Wire B · GPIO16 |
 | CT-101 / 102 / 103 | **Current**: compressor / fans / PTC reheat | ACS712-05B on the PCB | ADC1_CH3-5 · GPIO4-6 |
 | VT-101 | DC bus voltage | 100 k / 10 k divider | ADC1_CH6 · GPIO7 |
@@ -140,7 +140,7 @@ The HMI's **Containment** screen shows ten barriers, each with a live status (�
 | 1 | Pressure cascade | The clean room is held at +15 Pa over the plant room and the lab, so leaks flow outward. PDT-101 drives the exhaust fans (L7). | ≥ 10 Pa OK, 5–10 Pa CHECK, below 5 Pa ACTION |
 | 2 | 100 % fresh air, BIBO HEPA on every terminal | Once-through fresh air; panel + bag + H13 in the AHU, then an H14 bag-in/bag-out HEPA at every supply and exhaust terminal. Used filters are bagged out without being touched. | Supply particle count; PDT-102 above 450 Pa means a loaded filter |
 | 3 | Dilution and recovery | The air change rate dilutes what people and the process shed. Recovery to 1 % takes 4.6 ÷ ACH hours. | ≥ 40 ACH OK. At 62.9 ACH the 100:1 recovery takes 4.4 min (Annex 1 guide: 15–20 min) |
-| 4 | LAF first air at the fill point (Grade A) | The filler runs under its own LAF hood (H14 BIBO, 100 % fresh air), so filtered air reaches the needles first. | PT-101 fill point ≤ 3 520 /m³ (≥0.5 µm) and ≤ 29 /m³ (≥5.0 µm) |
+| 4 | LAF first air at the fill point (Grade A) | The filler runs under its own LAF hood (H14 BIBO, 100 % fresh air). A 40 × 40 mm first-air nozzle blows it straight down onto the needles at about 0.42 m/s (Annex 1 guidance 0.36–0.54 m/s), so filtered air reaches them first. | PT-101 fill point ≤ 3 520 /m³ (≥0.5 µm) and ≤ 29 /m³ (≥5.0 µm) |
 | 5 | Operator and product protection: down-flow over the operator, low-level exhausts | Ceiling terminals 2 + 3 blow down over the operator; exhaust terminal 3 at the foot of the wall behind the operator and the two partition exhausts take the air out at low level. Operator particles go down and away from the filler; the RABS barrier and the LAF hood keep product dust away from the operator. | Shown as pink particles in 3D |
 | 6 | Material transfer through the pass box | Two interlocked doors that never open together, with a UV cycle between them. | Door state and transfer count; the inner door adds a short particle burst |
 | 7 | People: gowning and glove ports | Grade B gown. Hands enter the RABS only through the glove ports. | Operator particle shedding (editable) |

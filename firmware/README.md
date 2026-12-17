@@ -42,6 +42,7 @@ Send commands on USB, or from the HMI. One command per line, not case-sensitive:
 |---|---|
 | `SET flow 6.0` | supply airflow set point, m³/h, 100 % fresh air (also `rh` % clean-room RH limit, `dp` Pa, `ef` kg CO₂/kWh, `cop` baseline COP) |
 | `SET trip 1000` / `SET reset 300` | PT-102 exhaust particle levels (/m³) that throw DV-101 to the bypass / let it return |
+| `SET kpt101 1.00` / `SET kpt101a 1.00` | SPS30 correction factors (ISO 21501-4 counter ÷ SPS30) for PT-101 room / PT-101A fill point, from the classification counts; stored |
 | `SET coil 21` / `SET sup 22` / `SET room 21` | temperature set points of the active season, °C: coil, fixed supply, clean room |
 | `TCTL room` / `TCTL supply` | temperature control: **room set point** (L8 cascade moves the supply set point to hold TT-106, the default) or a **fixed supply** set point |
 | `MODE winter` / `MODE summer` | sequenced season change: compressor stops, 30 s pressure equalisation, then the 4-way valve switches |

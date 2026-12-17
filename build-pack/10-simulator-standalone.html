@@ -1976,6 +1976,7 @@ rectDuct('Supply boot',3.0,2.32,8.7, -4.5,P_AHU_SUP.y,5.7);
 /* the riser feeds the bag-in/bag-out supply terminals: ceiling terminal 1, the LAF hood over the filler, and
    ceiling terminals 2 + 3 above and just behind the operator (down-flow over the operator to exhaust terminal 3) */
 var LAF={x0:25.6,x1:35.4,z0:-15.4,z1:7.4,y0:24,y1:27.6};       // unidirectional-flow hood over the filler
+var NZ={x:30.0,z:-3.4,y:19.8,a:4.0};                            // LAF first-air nozzle: 40 × 40 mm outlet over the needles, exit just above the RABS
 var CT={x:44.5, z:[-5.2,3.2], a:7.2, tx:39.5};                  // ceiling terminals 2 + 3: centre x, centre z's, face size, riser tee
 duct('Supply riser',[[RX,P_AHU_SUP.y+1.1,RZ],[RX,RY,RZ],[0.6,RY,RZ],[8,RY,RZ],[8,RY,0],[CT.tx,RY,0]],1.4);
 duct('Terminal drop 1 (ceiling)',[[14,RY,0],[14,CEIL+1.4,0]],1.0);
@@ -2128,12 +2129,23 @@ DIFF.forEach(function(d,i){
   bibo('Ceiling BIBO HEPA terminal '+(i+1)+' (H14)',d[0],CEIL+2.2,d[1],8.6,3.6,8.6,'+z');
   hepaFace('Ceiling terminal '+(i+1)+' face screen',d[0],CEIL-0.15,d[1],8.6,8.6,'y');
 });
-/* LAF hood over the vial filler: unidirectional down-flow, H14 BIBO pack, fed with 100 % fresh air from
-   the riser (no fan, no recirculation); clear PVC skirts guide the first air down to the RABS */
+/* LAF hood over the vial filler: H14 BIBO pack fed with 100 % fresh air from the riser (no fan, no recirculation).
+   The hood's base is closed except for a 40 × 40 mm first-air nozzle over the needles: the same 40 % of the supply
+   (2.4 m³/h) leaves it at about 0.42 m/s, inside the EU GMP Annex 1 guidance of 0.36–0.54 m/s for Grade A, and the
+   Ø12 mm SP-101 probe beside the needles samples isokinetically at 2.83 L/min. Clear PVC skirts guide it to the RABS. */
 (function lafHood(){
   var cx=(LAF.x0+LAF.x1)/2, cz=(LAF.z0+LAF.z1)/2, w=LAF.x1-LAF.x0, d=LAF.z1-LAF.z0;
   bibo('LAF hood: H14 BIBO filter housing',cx,(LAF.y0+LAF.y1)/2,cz,w,LAF.y1-LAF.y0,d,'-z');
-  hepaFace('LAF hood: perforated outlet screen',cx,LAF.y0-0.15,cz,w-0.6,d-0.6,'y');
+  var bp=new THREE.Group(); tag(bp,'LAF hood: base plate with the nozzle opening');
+  var xa=cx-(w-0.6)/2, xb=cx+(w-0.6)/2, za=cz-(d-0.6)/2, zb=cz+(d-0.6)/2, h2=NZ.a/2, py=LAF.y0-0.15;
+  [[xa,NZ.x-h2,za,zb],[NZ.x+h2,xb,za,zb],[NZ.x-h2,NZ.x+h2,za,NZ.z-h2],[NZ.x-h2,NZ.x+h2,NZ.z+h2,zb]].forEach(function(r){
+    bp.add(at(box(r[1]-r[0],0.3,r[3]-r[2],MR.steel),(r[0]+r[1])/2,py,(r[2]+r[3])/2)); });
+  clean.add(bp);
+  var nz=new THREE.Group(); tag(nz,'LAF first-air nozzle 40 × 40 mm'); var nh=LAF.y0-0.3-NZ.y, ny=NZ.y+nh/2, t=0.15;
+  [-1,1].forEach(function(sg){ nz.add(at(box(NZ.a+2*t,nh,t,MR.steel),NZ.x,ny,NZ.z+sg*(h2+t/2)));
+                               nz.add(at(box(t,nh,NZ.a,MR.steel),NZ.x+sg*(h2+t/2),ny,NZ.z)); });
+  clean.add(nz);
+  hepaFace('LAF first-air nozzle: honeycomb outlet',NZ.x,NZ.y+0.15,NZ.z,NZ.a,NZ.a,'y');
   var g=new THREE.Group(); tag(g,'LAF hood: PVC skirts + hangers');
   var sk=std(new THREE.Color('#dbeef7'),{m:0.05,r:0.05,t:true,o:0.18,side:THREE.DoubleSide,dw:false});
   var sh=4.4, sy=LAF.y0-sh/2-0.3;
@@ -2573,11 +2585,11 @@ var PT={x:30,y:16,z:-BZ+TH+0.8};
   ctrl.add(g);
 })();
 
-/* ------------------------------------------------ GMP classification sample ports SP-101 + SP-102 */
-/* Two capped bulkhead ports (Ø12 mm holes) in the back wall for a calibrated ISO 21501-4 particle counter that stays
+/* ------------------------------------------------ GMP classification sample ports SP-101 … SP-103 */
+/* Three capped bulkhead ports (Ø12 mm holes) in the back wall for a calibrated ISO 21501-4 particle counter that stays
    outside the box. SP-101 takes the sample from a probe at the fill point, beside the PT-101 probe, facing the LAF
    first air; SP-102 lets the counter's HEPA-filtered exhaust back in at low level near exhaust terminal 2, so the count
-   takes no air out of the room. Both stay capped when no counter is connected. */
+   takes no air out of the room; SP-103 samples the room centre from a fixed probe. All stay capped when no counter is connected. */
 (function samplePorts(){
   var capM=std(new THREE.Color('#dc2626'),{m:0.1,r:0.5});
   function port(name,x,y){
@@ -2588,7 +2600,7 @@ var PT={x:30,y:16,z:-BZ+TH+0.8};
     var cap=new THREE.Mesh(new THREE.CylinderGeometry(0.72,0.72,0.6,16),capM); cap.rotation.x=Math.PI/2; g.add(at(cap,x,y,-BZ-1.15));
     clean.add(g); return g;
   }
-  var SP1={x:24,y:16}, SP2={x:8,y:10};
+  var SP1={x:24,y:16}, SP2={x:8,y:10}, SP3={x:12,y:13}, P3={x:12,y:15.6,z:-6};
   var g1=port('SP-101 sample port (ISO 21501-4 counter, fill point)',SP1.x,SP1.y);
   // probe beside the PT-101 probe at the fill point, facing the first air, and its sample tube to SP-101
   var pr=new THREE.Group(); tag(pr,'SP-101 fill-point sample probe');
@@ -2604,6 +2616,17 @@ var PT={x:30,y:16,z:-BZ+TH+0.8};
   // short elbow inside that turns the returned air down, towards the low-level exhaust terminals
   var el=new THREE.Mesh(new THREE.TubeGeometry(roundedPath([[SP2.x,SP2.y,-BZ+TH+0.3],[SP2.x,SP2.y,-BZ+TH+1.6],[SP2.x,SP2.y-1.8,-BZ+TH+1.6]],0.6),16,0.3,10,false),MR.steel);
   tag(el,'SP-102 return elbow'); g2.add(el);
+  // SP-103: fixed probe in the middle of the Grade B area at working height on a stainless lance from the back wall,
+  // so the room is counted without opening the door
+  var g3=port('SP-103 room sample port (ISO 21501-4 counter, room centre)',SP3.x,SP3.y);
+  var pr3=new THREE.Group(); tag(pr3,'SP-103 room sample probe');
+  pr3.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.15,0.9,16,1,true),MR.steel),0,0.45,0));
+  pr3.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,1.4,8),MR.steel),0,-0.7,0));
+  pr3.position.set(P3.x,P3.y,P3.z); g3.add(pr3);
+  var ln=new THREE.Mesh(new THREE.TubeGeometry(roundedPath([[SP3.x,SP3.y,-BZ+TH+0.3],[SP3.x,SP3.y,P3.z],[SP3.x,P3.y-1.4,P3.z]],0.5),40,0.16,8,false),MR.steel);
+  tag(ln,'SP-103 sample lance'); g3.add(ln);
+  var sup=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,SP3.y-0.16-TH,8),MR.steel); at(sup,SP3.x,(SP3.y-0.16+TH)/2,P3.z-1.2);
+  tag(sup,'SP-103 lance support'); g3.add(sup);
 })();
 
 /* ------------------------------------------------ containment zones (display only, not exported) */
@@ -2611,8 +2634,8 @@ var PT={x:30,y:16,z:-BZ+TH+0.8};
    Badges keep a constant size on screen, like the sensor tags, and grow with the Large readings mode. */
 var zoneGroup=new THREE.Group(); zoneGroup.userData.noExport=true; scene.add(zoneGroup);
 var ZONES=[
-  {t:'GRADE A',s:'ISO 5 · LAF first air at the fill point',c:'#16a34a',bc:'#15803d',o:0.22,f:0.45,
-   b:[LAF.x0+0.2,VF.deck,LAF.z0+0.2,LAF.x1-0.2,LAF.y0,LAF.z1-0.2],at:[LAF.x1+1.5,LAF.y1+1.6,LAF.z0+2]},
+  {t:'GRADE A',s:'ISO 5 · first air from the LAF nozzle at the needles',c:'#16a34a',bc:'#15803d',o:0.22,f:0.45,
+   b:[NZ.x-NZ.a/2,VF.deck,NZ.z-NZ.a/2,NZ.x+NZ.a/2,NZ.y,NZ.z+NZ.a/2],at:[LAF.x1+1.5,LAF.y1+1.6,LAF.z0+2]},
   {t:'GRADE B',s:'ISO 7 in operation · +15 Pa',c:'#2563eb',bc:'#1d4ed8',o:0.07,f:0.22,
    b:[TH/2+0.1,TH,-BZ+TH,BX-TH,CEIL,BZ-TH],at:[30,3.5,17]},
   {t:'PASS BOX',s:'airlock · interlocked doors + UV',c:'#d97706',bc:'#b45309',o:0.26,f:0.5,
@@ -2730,11 +2753,11 @@ DIFF.forEach(function(d){
       [Math.min(7,Math.max(x2,4)),5.0,(z2+gz)/2,2.6,'r','room'],[3.2,gy,gz,1.8,'r','ret'],[0.6,gy,gz,1.4,'r','ret']]);
   });
 });
-/* LAF first air: straight down from the hood over the open RABS and the filling needles,
+/* LAF first air: straight down out of the 40 × 40 mm nozzle onto the filling needles,
    then off the back of the filler and out at low level */
-[27.6,33.4].forEach(function(x){ [-11,-3,4].forEach(function(z){
+[NZ.x-1,NZ.x+1].forEach(function(x){ [NZ.z-1,NZ.z+1].forEach(function(z){
   var gz=GZ(z), gy=GRILLE[0][0];
-  PATHS.room.push([[x,LAF.y0-0.4,z,1.6,'m','sup'],[x,VF.deck+8.4,z,2.4,'m','sup'],[x,VF.deck+2.2,z,2.4,'m','sup'],
+  PATHS.room.push([[x,NZ.y-0.2,z,0.8,'m','sup'],[x,VF.deck+5.0,z,1.0,'m','sup'],[x,VF.deck+2.2,z,1.4,'m','sup'],
     [x-5,VF.deck-1.5,z,2.4,'m','room'],[16,4.6,(z+gz)/2,2.6,'r','room'],[3.2,gy,gz,1.8,'r','ret'],[0.6,gy,gz,1.4,'r','ret']]);
 }); });
 /* ceiling terminals 2 + 3: down over the operator; most of it goes on down behind the operator's legs into exhaust
@@ -2907,7 +2930,7 @@ var arrows=new THREE.Group(); scene.add(arrows);
 var arrowDefs=[
   {p:[-57,22,-14], rz:-Math.PI/2, c:'fresh'},
   {p:[14,35.6,0], rz:Math.PI, c:'mix'},
-  {p:[30.5,LAF.y0-3.2,-4], rz:Math.PI, c:'mix'},
+  {p:[NZ.x,NZ.y-1.5,NZ.z-1.0], rz:Math.PI, c:'mix'},
   {p:[CT.x,CEIL-4.4,CT.z[0]], rz:Math.PI, c:'mix'},
   {p:[CT.x,CEIL-4.4,CT.z[1]], rz:Math.PI, c:'mix'},
   {p:[BYP.sx,BYP.top+4.5,BYP.sz], rz:0, c:'ret'},
@@ -3180,7 +3203,7 @@ var RIGLABELS=[
   {text:'Supply riser',sub:'FT-102 airflow → 4 BIBO HEPA terminals',a:W(RX,22,RZ),o:W(6,3,9)},
   {text:'Supply-air station',sub:'before the clean room · TT/MT-105 · PDT-107 · PT-103',a:W(RX,STN.p,RZ+2.6),o:W(-12,7,6)},
   {text:'Ceiling BIBO HEPA terminal 1',sub:'H14 · bag-in/bag-out from the ceiling void',a:W(14,CEIL-0.4,0),o:W(-3,-6,13)},
-  {text:'LAF hood over the filler',sub:'H14 BIBO · down-flow first air · 100 % fresh air',a:W(LAF.x1,LAF.y1,LAF.z1),o:W(4,6,10)},
+  {text:'LAF hood over the filler',sub:'H14 BIBO · 40 × 40 mm first-air nozzle · ≈ 0.42 m/s at the needles',a:W(LAF.x1,LAF.y1,LAF.z1),o:W(4,6,10)},
   {text:'Ceiling BIBO HEPA terminals 2 + 3',sub:'H14 · above the operator · down to exhaust terminal 3',a:W(CT.x,CEIL-0.4,CT.z[1]+CT.a/2),o:W(3,5,12)},
   {text:'Low-level exhaust terminals',sub:'H14 BIBO · straight to the air pump',a:W(0.6,GRILLE[0][0]+2,GRILLE[0][1]),o:W(9,-1,12)},
   {text:'Exhaust terminal 3',sub:'H14 BIBO · low on the wall behind the operator',a:W(BX-TH,T3.y+2,T3.z+3.5),o:W(6,-2,12)},
@@ -3197,7 +3220,7 @@ var RIGLABELS=[
   {text:'Pass box',sub:'material transfer · interlocked doors + UV',a:W((PBX.x0+PBX.x1)/2,PBX.y1+0.3,BZ),o:W(-8,7,6)},
   {text:'Operator',sub:'under ceiling terminals 2 + 3 · down-flow to exhaust terminal 3',a:W(OPW.x,25.6,OPW.z),o:W(5,6,9)},
   {text:'Air particle sensor',sub:'PT-101 · room air + fill-point probe',a:W(PT.x,PT.y+2.1,PT.z),o:W(-2,18,4)},
-  {text:'Sample ports SP-101 + SP-102',sub:'ISO 21501-4 counter outside: fill-point probe + filtered return',a:W(16,16,-BZ),o:W(-9,-4,4)},
+  {text:'Sample ports SP-101 … SP-103',sub:'ISO 21501-4 counter outside: fill-point + room probes, filtered return',a:W(16,16,-BZ),o:W(-9,-4,4)},
   {text:'24 V DC supply',sub:'feeds the PCB',a:W(-40,TH+3.2,-20),o:W(-5,-5,-4),tier:'aux'},
   {text:'Room T + RH',sub:'MT-106 · SHT31',a:W(44,24,-BZ+TH+1.2),o:W(4,6,4),tier:'aux'},
   {text:'Room pressure',sub:'PDT-101 · SDP810',a:W(TH/2+1.2,31.5,-19),o:W(5,5,-2),tier:'aux'}
@@ -3384,7 +3407,7 @@ var IO=[
   ['CT-102','Current: fans',function(){return f2(m.s.CT102)+' A';},'ACS712-05B on the PCB','ADC1_CH4 · GPIO5','in'],
   ['CT-103','Current: PTC reheat',function(){return f2(m.s.CT103)+' A';},'ACS712-05B on the PCB','ADC1_CH5 · GPIO6','in'],
   ['VT-101','DC bus voltage',function(){return f1(m.s.VT101)+' V';},'100 k / 10 k divider','ADC1_CH6 · GPIO7','in'],
-  ['PT-101','Airborne particles ≥0.5 / ≥5.0 µm: room · fill point',function(){return kfmt(m.s.PT101)+' · '+kfmt(m.s.PT101A)+' /m³';},'Sensirion SPS30 ×2 (indicative), 2-port manifold: room air + fill-point probe. Classification: ISO 21501-4 counter via SP-101','I²C mux ch5 · 0x69','in'],
+  ['PT-101','Airborne particles ≥0.5 / ≥5.0 µm: room · fill point',function(){return kfmt(m.s.PT101)+' · '+kfmt(m.s.PT101A)+' /m³';},'Sensirion SPS30 ×2 (indicative), 2-port manifold: room air + fill-point probe. Classification: ISO 21501-4 counter via SP-101 (fill point) + SP-103 (room)','I²C mux ch5 · 0x69','in'],
   ['PT-102','Exhaust particles ≥0.5 µm, before DV-101',function(){return kfmt(m.s.PT102)+' /m³ · trip '+kfmt(P.pxTrip);},'Sensirion SPS30 on the exhaust main (indicative)','I²C mux ch7 · 0x69','in'],
   ['ACH','Air changes per hour',function(){return f1(m.kpi.ach)+' /h';},'FT-102 ÷ clean-room volume','calculated','calc'],
   ['FAN-101','Fresh-air compressor speed',function(){return f0(m.act.fa*100)+' %';},'24 V BLDC centrifugal blower','PWM GPIO38 · tach GPIO10','out'],
@@ -3819,13 +3842,13 @@ var BARRIERS=[
   {t:'Pressure cascade',d:'The clean room is held above the plant room and the lab, so any leak flows outward and outside air cannot get in. PDT-101 drives the exhaust fans (L7).'},
   {t:'100 % fresh air, BIBO HEPA on every terminal',d:'Once-through fresh air only: nothing is recirculated. Pre-filter, panel and ePM1 bag filters and an H13 HEPA in the AHU, each watched by its own ΔP transmitter (PDT-103, 104, 105, 102); PT-103 counts the supply air after the AHU HEPA, before the clean room. Then an H14 bag-in/bag-out HEPA at every supply terminal (3 ceiling terminals, LAF hood) and every exhaust terminal (2 in the partition, 1 low on the right wall). Used filters are bagged out without being touched.'},
   {t:'Dilution and recovery',d:'A high air-change rate dilutes what people and the process shed. Recovery to 1 % of a peak takes 4.6 ÷ ACH hours.'},
-  {t:'LAF first air at the fill point (Grade A)',d:'The filler runs under its own LAF hood (H14 BIBO, fed with 100 % fresh air). Down-flow first air reaches the needles before anything else, then sweeps down and away.'},
+  {t:'LAF first air at the fill point (Grade A)',d:'The filler runs under its own LAF hood (H14 BIBO, fed with 100 % fresh air). A 40 × 40 mm first-air nozzle blows it straight down onto the needles at about 0.42 m/s (EU GMP Annex 1 guidance 0.36–0.54 m/s). Down-flow first air reaches the needles before anything else, then sweeps down and away.'},
   {t:'Operator and product protection: down-flow over the operator',d:'Ceiling terminals 2 + 3 blow clean air down over the operator; exhaust terminal 3 at the foot of the wall behind the operator takes it straight out, so what the operator sheds goes down and away from the filler. The RABS barrier and the LAF hood keep product dust away from the operator\'s breathing zone.'},
   {t:'Material transfer through the pass box',d:'Two interlocked doors that never open together, with a UV cycle between them. The clean room is never open to the lab.'},
   {t:'People: gowning and glove ports',d:'Grade B gown: hood, goggles, mask, overshoes, sterile gloves. Hands enter the RABS only through the glove ports; no open-door interventions.'},
   {t:'Heat recovery without cross-contamination',d:''},
   {t:'Contaminated exhaust: PT-102 → DV-101 → bypass',d:'Every bit of exhaust is filtered once by the H14 BIBO exhaust terminals before PT-102 and DV-101. PT-102 watches the exhaust before it reaches the air pump. A high count (a release in the room or a leaking exhaust filter) throws DV-101: the exhaust bypasses the air pump through FAN-103B to the common roof stack and never goes through the Cu core, so nothing can cross into the fresh air; the HMI mimic shows this route in pink while DV-101 is on it (normal exhaust in orange). DV-101 is spring return, so with no power it rests on the bypass.'},
-  {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room (indicative SPS30s). Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify. The ISO 14644-1 classification uses a calibrated ISO 21501-4 counter through SP-101 (sample) and SP-102 (filtered return).'}
+  {t:'Monitoring, alert and action limits',d:'PT-101 counts continuously at the fill point and in the room (indicative SPS30s). Alert at 70 % of a limit: investigate. Action at the limit: stop filling, clean, re-qualify. The ISO 14644-1 classification uses a calibrated ISO 21501-4 counter through SP-101 (fill point), SP-103 (room) and SP-102 (filtered return).'}
 ];
 var LIMITS=[['A','3 520','29','3 520','29','ISO 5'],['B','3 520','29','352 000','2 930','ISO 7'],
             ['C','352 000','2 930','3 520 000','29 300','ISO 8'],['D','3 520 000','29 300','not set','not set','—']];
@@ -3836,7 +3859,7 @@ $('pane-ct').innerHTML='<div class="ct">'+
     .map(function(k){ return '<div class="ck"><div class="n">'+k[1]+'</div><div class="v" id="ct-k-'+k[0]+'">–</div><div class="d" id="ct-kd-'+k[0]+'">&nbsp;</div></div>'; }).join('')+'</div>'+
   '<div class="ct-list">'+BARRIERS.map(function(b,i){
     return '<div class="cbar"><span class="stt" id="ct-s-'+i+'">–</span><div><h5>'+(i+1)+' · '+esc(b.t)+'</h5><p id="ct-d-'+i+'">'+esc(b.d)+'</p></div><b id="ct-v-'+i+'">–</b></div>'; }).join('')+'</div>'+
-  '<p class="note" style="margin:6px 0 2px">Airborne particle limits per m³, EU GMP Annex 1 (2022) and ISO 14644-1. The rig\'s clean room is Grade B; the fill point under the RABS is Grade A. The grades shown here come from the SPS30s and are indicative: the classification is done with a calibrated ISO 21501-4 counter through sample ports SP-101 + SP-102.</p>'+
+  '<p class="note" style="margin:6px 0 2px">Airborne particle limits per m³, EU GMP Annex 1 (2022) and ISO 14644-1. The rig\'s clean room is Grade B; the fill point under the RABS is Grade A. The grades shown here come from the SPS30s and are indicative: the classification is done with a calibrated ISO 21501-4 counter through sample ports SP-101 … SP-103.</p>'+
   '<div style="overflow-x:auto"><table class="sens ct-lim"><thead><tr><th>Grade</th><th>At rest ≥0.5 µm</th><th>At rest ≥5.0 µm</th><th>In operation ≥0.5 µm</th><th>In operation ≥5.0 µm</th><th>ISO (in op.)</th><th>This rig now</th></tr></thead><tbody>'+
   LIMITS.map(function(r){ return '<tr><td class="tg">'+r[0]+'</td><td class="v">'+r[1]+'</td><td class="v">'+r[2]+'</td><td class="v">'+r[3]+'</td><td class="v">'+r[4]+'</td><td>'+r[5]+'</td><td class="v" id="ct-g-'+r[0]+'">—</td></tr>'; }).join('')+
   '</tbody></table></div></div>';

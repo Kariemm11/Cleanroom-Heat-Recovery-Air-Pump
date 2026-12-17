@@ -30,6 +30,7 @@ PANELS = [
         ("rect", -17.5, 110, 19, 13.5, "exhaust collector C into the plant room 19 × 13.5"),
         ("hole", 240, 160, 12, 0, "SP-101 sample port Ø12 (ISO 21501-4 counter, fill point)"),
         ("hole", 80, 100, 12, 0, "SP-102 return port Ø12 (counter exhaust)"),
+        ("hole", 120, 130, 12, 0, "SP-103 room sample port Ø12 (ISO 21501-4 counter, room centre)"),
     ]),
     ("Left wall (outdoor side)", 1, (490, 490), "z-y", [
         ("hole", -140, 220, 38, 0, "fresh-air compressor intake Ø38"),

@@ -50,6 +50,8 @@ struct Setpoints {
   float ef = 0.50f;           // grid emission factor, kg CO₂/kWh
   float copBase = 2.8f;       // baseline chiller COP
   float ctrlW = 3.5f;         // controller + HMI not on a CT channel, W
+  float kPT101 = 1.0f;        // SPS30 correction factors (ISO 21501-4 counter ÷ SPS30) from the classification counts:
+  float kPT101A = 1.0f;       //   PT-101 room (counter on SP-103) and PT-101A fill point (counter on SP-101)
 };
 
 // measured values in engineering units; NaN = sensor missing or faulty
@@ -64,6 +66,9 @@ struct Measured {
   float PT103 = NAN;                                                // supply-air particles ≥0.5 µm after the AHU HEPA, /m³ (indicative)
   float rpm101 = NAN, rpm102 = NAN, rpm103 = NAN;
 };
+
+// apply the SPS30 correction factors to PT-101 / PT-101A (both size channels); NaN stays NaN
+void correctParticles(Measured& m, const Setpoints& sp);
 
 // actuator commands, 0…1 (after slew limits and interlocks)
 // dv: DV-101 exhaust diverter, 0 = to the air pump (actuator energised), 1 = to the FAN-103B bypass (spring return)

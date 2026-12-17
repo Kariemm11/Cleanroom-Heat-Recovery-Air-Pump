@@ -53,6 +53,11 @@ static float slewTo(float cur, float tgt, float ratePerS, float dt) {
   return cur + (d > lim ? lim : (d < -lim ? -lim : d));
 }
 
+void correctParticles(Measured& m, const Setpoints& sp) {
+  m.PT101 *= sp.kPT101;  m.PT101R5 *= sp.kPT101;
+  m.PT101A *= sp.kPT101A; m.PT101A5 *= sp.kPT101A;
+}
+
 void Controller::step(const Measured& m, float dt) {
   const bool winter = season == Season::Winter;
   const SeasonSP& S = seasonSP();

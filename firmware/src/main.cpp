@@ -34,6 +34,7 @@ void loop() {
     tCtl = now;
     sensors::readFast(meas);
     sensors::copySlow(meas);
+    rig::correctParticles(meas, ctl.sp);   // SPS30 → ISO 21501-4 counter scale (SET kpt101 / kpt101a)
     ctl.step(meas, dt);
     actuators::apply(ctl.u);
   }

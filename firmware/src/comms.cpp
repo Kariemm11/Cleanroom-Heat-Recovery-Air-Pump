@@ -28,12 +28,14 @@ void reply(Print& o, const char* s) { o.print("# "); o.println(s); }
 
 void help(Print& o) {
   reply(o, "SET flow|rh|dp|ef|cop|trip|reset <v> | SET coil|sup|room <C> | TCTL room|supply | MODE winter|summer | REC on|off | RUN on|off");
+  reply(o, "SET kpt101|kpt101a <factor>: SPS30 correction (ISO 21501-4 counter / SPS30) for PT-101 room / PT-101A fill point");
   reply(o, "MAN L1..L8 <0-100> | AUTO L1..L8 | RESET energy | ZERO | SCAN | GET | HELP");
 }
 
 void printSettings(Print& o, const rig::Controller& c) {
   o.printf("# flow %.2f m3/h (100 %% fresh air), RH limit %.0f %%, dP %.1f Pa, EF %.2f, COP base %.1f\n", c.sp.flow, c.sp.rh, c.sp.dp, c.sp.ef, c.sp.copBase);
   o.printf("# PT-102 trip %.0f /m3, reset %.0f /m3, DV-101 %s\n", c.sp.pxTrip, c.sp.pxReset, c.diverted ? "to bypass" : "to air pump");
+  o.printf("# SPS30 correction: PT-101 x%.2f, PT-101A x%.2f\n", c.sp.kPT101, c.sp.kPT101A);
   o.printf("# winter coil %.1f sup %.1f room %.1f | summer coil %.1f sup %.1f room %.1f | control %s (supply SP now %.1f)\n", c.sp.winter.coil, c.sp.winter.sup, c.sp.winter.room,
            c.sp.summer.coil, c.sp.summer.sup, c.sp.summer.room, c.sp.roomCtl ? "room (L8 cascade)" : "fixed supply", c.k.supSP);
   o.printf("# season %s, recovery %s, run %s\n", c.season == rig::Season::Winter ? "winter" : "summer", c.recovery ? "on" : "off", c.on ? "on" : "off");
@@ -59,6 +61,8 @@ void handle(rig::Controller& c, char* line, Print& o) {
     else if (!strcmp(a, "coil")) S.coil = rig::clampf(v, 4, 40);
     else if (!strcmp(a, "sup")) S.sup = rig::clampf(v, 8, 40);
     else if (!strcmp(a, "room")) S.room = rig::clampf(v, 10, 35);
+    else if (!strcmp(a, "kpt101")) c.sp.kPT101 = rig::clampf(v, 0.2f, 5);
+    else if (!strcmp(a, "kpt101a")) c.sp.kPT101A = rig::clampf(v, 0.2f, 5);
     else { reply(o, "unknown SET key"); return; }
     save = true;
   } else if (!strcmp(cmd, "mode") && a) {
@@ -113,6 +117,8 @@ void loadSettings(rig::Controller& c) {
   c.sp.flow = prefs.getFloat("flow", c.sp.flow);
   c.sp.pxTrip = prefs.getFloat("trip", c.sp.pxTrip);
   c.sp.pxReset = prefs.getFloat("reset", c.sp.pxReset);
+  c.sp.kPT101 = prefs.getFloat("kpt101", c.sp.kPT101);
+  c.sp.kPT101A = prefs.getFloat("kpt101a", c.sp.kPT101A);
   c.sp.rh = prefs.getFloat("rh", c.sp.rh);
   c.sp.dp = prefs.getFloat("dp", c.sp.dp);
   c.sp.ef = prefs.getFloat("ef", c.sp.ef);
@@ -134,6 +140,7 @@ void saveSettings(const rig::Controller& c) {
   prefs.begin("rig", false);
   prefs.putFloat("flow", c.sp.flow); prefs.putFloat("trip", c.sp.pxTrip); prefs.putFloat("reset", c.sp.pxReset); prefs.putFloat("rh", c.sp.rh); prefs.putFloat("dp", c.sp.dp);
   prefs.putFloat("ef", c.sp.ef); prefs.putFloat("cop", c.sp.copBase);
+  prefs.putFloat("kpt101", c.sp.kPT101); prefs.putFloat("kpt101a", c.sp.kPT101A);
   prefs.putFloat("wcoil", c.sp.winter.coil); prefs.putFloat("wsup", c.sp.winter.sup);
   prefs.putFloat("scoil", c.sp.summer.coil); prefs.putFloat("ssup", c.sp.summer.sup);
   prefs.putFloat("wroom", c.sp.winter.room); prefs.putFloat("sroom", c.sp.summer.room); prefs.putBool("tctl", c.sp.roomCtl);

@@ -336,6 +336,14 @@ int main() {
     CHECK(fabsf(cfg::dlhrPa(0x800000)) < 1e-3f && fabsf(cfg::dlhrPa(15099494) - 2490.889f) < 0.1f && fabsf(cfg::dlhrPa(1677722) + 2490.889f) < 0.1f,
           "DLHR-L10D: 0.5 / 0.9 / 0.1 x 2^24 -> %.1f / %.1f / %.1f Pa (0, +-10 inH2O)", cfg::dlhrPa(0x800000), cfg::dlhrPa(15099494), cfg::dlhrPa(1677722));
   }
+  // SPS30 correction factors from the ISO 21501-4 classification counts: both size channels scaled, NaN kept
+  {
+    rig::Setpoints sp; sp.kPT101 = 1.5f; sp.kPT101A = 0.8f;
+    rig::Measured q; q.PT101 = 1000; q.PT101R5 = 10; q.PT101A = 2000; q.PT101A5 = NAN;
+    rig::correctParticles(q, sp);
+    CHECK(fabsf(q.PT101 - 1500) < 0.01f && fabsf(q.PT101R5 - 15) < 0.01f && fabsf(q.PT101A - 1600) < 0.01f && isnan(q.PT101A5),
+          "SPS30 correction: PT-101 x1.5 -> %.0f / %.0f, PT-101A x0.8 -> %.0f, NaN kept", q.PT101, q.PT101R5, q.PT101A);
+  }
 
   printf("%d checks, %d failed\n", checks, fails);
   return fails ? 1 : 0;

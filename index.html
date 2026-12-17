@@ -335,6 +335,11 @@ table.hin-t{min-width:640px}
 .stt.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .stt.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .ct-lim{min-width:640px}
+.stt.run{color:var(--fresh);background:color-mix(in srgb,var(--fresh) 12%,transparent)}
+.ts .cbar{grid-template-columns:auto 1fr}
+.ts-btns{display:flex;gap:6px;flex-wrap:wrap}
+.ts-act{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:5px}
+.ts-opt{font-size:11px;color:var(--ink-dim);display:flex;align-items:center;gap:4px;cursor:pointer}
 
 @media (max-width:1100px){ .hint{display:none} .rdg{bottom:36px} }
 @media (max-width:760px){
@@ -354,7 +359,7 @@ table.hin-t{min-width:640px}
 </style>
 </head>
 <body>
-<div id="app" data-build="2026-12-17-1">
+<div id="app" data-build="2026-12-17-2">
   <div id="stage">
     <canvas id="scene" aria-label="3D model of the clean-room test rig"></canvas>
 
@@ -586,6 +591,7 @@ table.hin-t{min-width:640px}
       <button role="tab" aria-selected="false" data-p="lp">Control loops</button>
       <button role="tab" aria-selected="false" data-p="en">Energy &amp; CO₂</button>
       <button role="tab" aria-selected="false" data-p="ct">Containment</button>
+      <button role="tab" aria-selected="false" data-p="ts">Pre-count tests</button>
       <button role="tab" aria-selected="false" data-p="tr">Trends</button>
       <button role="tab" aria-selected="false" data-p="al">Alarms</button>
       <button role="tab" aria-selected="false" data-p="dl">Data log</button>
@@ -597,6 +603,7 @@ table.hin-t{min-width:640px}
       <div class="pane" id="pane-lp"></div>
       <div class="pane" id="pane-en"></div>
       <div class="pane" id="pane-ct"></div>
+      <div class="pane" id="pane-ts"></div>
       <div class="pane" id="pane-tr"></div>
       <div class="pane" id="pane-al"></div>
       <div class="pane" id="pane-dl"></div>
@@ -605,9 +612,9 @@ table.hin-t{min-width:640px}
 </div>
 
 <script src="assets/vendor/three.min.js"></script>
-<script src="assets/js/rig-model.js?b=2026-12-17-1"></script>
-<script src="assets/js/rig.js?b=2026-12-17-1"></script>
+<script src="assets/js/rig-model.js?b=2026-12-17-2"></script>
+<script src="assets/js/rig.js?b=2026-12-17-2"></script>
 <script src="assets/vendor/qrcode.js"></script>
-<script src="assets/js/share.js?b=2026-12-17-1"></script>
+<script src="assets/js/share.js?b=2026-12-17-2"></script>
 </body>
 </html>

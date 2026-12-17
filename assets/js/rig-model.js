@@ -157,6 +157,7 @@
       hepaLeak: false,           // test: an exhaust-terminal HEPA leaks (2 % penetration)
       ahuLeak: false,            // test: the AHU's H13 HEPA leaks (0.5 % penetration) → PT-103 high, A19
       exContam: false,           // scenario: the exhaust itself is contaminated (hazardous product in the exhaust)
+      doorOpen: false,           // test: the clean-room door is held open (room pressure test, step 6 of the commissioning guide)
       _tripT: 0, _holdT: 0,
       // air states (true values)
       a: {},
@@ -260,9 +261,11 @@
     x.Qex  = lag(x.Qex,  HW.efQ * A.ef, dt, 1.2);                      // the bypass has no filter: about the core path's resistance
     var Qsup = x.Qsup, Qfa = Qsup, Qexr = x.Qex, f = 1;
     // room pressure: supply in, exhaust + leakage out (quasi-static)
-    var imb = Qsup - Qexr, dp = Math.sign(imb) * Math.pow(imb / HW.leakK, 2);
+    // an open door (about 180 × 340 mm) passes ≈170 m³/h per √Pa: the room pressure falls to almost nothing
+    var kLeak = HW.leakK + (m.doorOpen ? 170 : 0);
+    var imb = Qsup - Qexr, dp = Math.sign(imb) * Math.pow(imb / kLeak, 2);
     dp = clamp(dp, -150, 150); x.dp = dp;
-    var Qleak = Math.sign(dp) * HW.leakK * Math.sqrt(Math.abs(dp));
+    var Qleak = Math.sign(dp) * kLeak * Math.sqrt(Math.abs(dp));
 
     /* ---- air states ---- */
     var C = function (q) { return q * RHO * CP / 3600; };
@@ -363,6 +366,7 @@
     var Cahu = P.coa * 0.9 * (1 - 0.64) * (m.ahuLeak ? 0.005 : (1 - 0.99995));   // after the AHU's H13: PT-103
     var Csup = Cahu * (1 - 0.99995);                                            // after the H14 BIBO terminal
     var Qing = Math.max(0, -Qleak) + 0.08 * Math.exp(-Math.max(dp, 0) / 3);     // m³/h of lab air leaking in
+    if (m.doorOpen) Qing += 0.3;                                                 // eddies at an open door bring some lab air in
     if (m.release > 0) m.release = Math.max(0, m.release - dt);
     var Clab = 1.0e7, G = (P.gen + m.extGen + (m.release > 0 ? 1e7 : 0)) * 60;  // particles per hour
     var V = ROOM.V, Qoutp = Math.max(Qsup + Qing, 1e-3);

@@ -335,6 +335,11 @@ table.hin-t{min-width:640px}
 .stt.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .stt.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .ct-lim{min-width:640px}
+.stt.run{color:var(--fresh);background:color-mix(in srgb,var(--fresh) 12%,transparent)}
+.ts .cbar{grid-template-columns:auto 1fr}
+.ts-btns{display:flex;gap:6px;flex-wrap:wrap}
+.ts-act{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:5px}
+.ts-opt{font-size:11px;color:var(--ink-dim);display:flex;align-items:center;gap:4px;cursor:pointer}
 
 @media (max-width:1100px){ .hint{display:none} .rdg{bottom:36px} }
 @media (max-width:760px){
@@ -354,7 +359,7 @@ table.hin-t{min-width:640px}
 </style>
 </head>
 <body>
-<div id="app" data-build="2026-12-17-1">
+<div id="app" data-build="2026-12-17-2">
   <div id="stage">
     <canvas id="scene" aria-label="3D model of the clean-room test rig"></canvas>
 
@@ -586,6 +591,7 @@ table.hin-t{min-width:640px}
       <button role="tab" aria-selected="false" data-p="lp">Control loops</button>
       <button role="tab" aria-selected="false" data-p="en">Energy &amp; CO₂</button>
       <button role="tab" aria-selected="false" data-p="ct">Containment</button>
+      <button role="tab" aria-selected="false" data-p="ts">Pre-count tests</button>
       <button role="tab" aria-selected="false" data-p="tr">Trends</button>
       <button role="tab" aria-selected="false" data-p="al">Alarms</button>
       <button role="tab" aria-selected="false" data-p="dl">Data log</button>
@@ -597,6 +603,7 @@ table.hin-t{min-width:640px}
       <div class="pane" id="pane-lp"></div>
       <div class="pane" id="pane-en"></div>
       <div class="pane" id="pane-ct"></div>
+      <div class="pane" id="pane-ts"></div>
       <div class="pane" id="pane-tr"></div>
       <div class="pane" id="pane-al"></div>
       <div class="pane" id="pane-dl"></div>
@@ -773,6 +780,7 @@ table.hin-t{min-width:640px}
       hepaLeak: false,           // test: an exhaust-terminal HEPA leaks (2 % penetration)
       ahuLeak: false,            // test: the AHU's H13 HEPA leaks (0.5 % penetration) → PT-103 high, A19
       exContam: false,           // scenario: the exhaust itself is contaminated (hazardous product in the exhaust)
+      doorOpen: false,           // test: the clean-room door is held open (room pressure test, step 6 of the commissioning guide)
       _tripT: 0, _holdT: 0,
       // air states (true values)
       a: {},
@@ -876,9 +884,11 @@ table.hin-t{min-width:640px}
     x.Qex  = lag(x.Qex,  HW.efQ * A.ef, dt, 1.2);                      // the bypass has no filter: about the core path's resistance
     var Qsup = x.Qsup, Qfa = Qsup, Qexr = x.Qex, f = 1;
     // room pressure: supply in, exhaust + leakage out (quasi-static)
-    var imb = Qsup - Qexr, dp = Math.sign(imb) * Math.pow(imb / HW.leakK, 2);
+    // an open door (about 180 × 340 mm) passes ≈170 m³/h per √Pa: the room pressure falls to almost nothing
+    var kLeak = HW.leakK + (m.doorOpen ? 170 : 0);
+    var imb = Qsup - Qexr, dp = Math.sign(imb) * Math.pow(imb / kLeak, 2);
     dp = clamp(dp, -150, 150); x.dp = dp;
-    var Qleak = Math.sign(dp) * HW.leakK * Math.sqrt(Math.abs(dp));
+    var Qleak = Math.sign(dp) * kLeak * Math.sqrt(Math.abs(dp));
 
     /* ---- air states ---- */
     var C = function (q) { return q * RHO * CP / 3600; };
@@ -979,6 +989,7 @@ table.hin-t{min-width:640px}
     var Cahu = P.coa * 0.9 * (1 - 0.64) * (m.ahuLeak ? 0.005 : (1 - 0.99995));   // after the AHU's H13: PT-103
     var Csup = Cahu * (1 - 0.99995);                                            // after the H14 BIBO terminal
     var Qing = Math.max(0, -Qleak) + 0.08 * Math.exp(-Math.max(dp, 0) / 3);     // m³/h of lab air leaking in
+    if (m.doorOpen) Qing += 0.3;                                                 // eddies at an open door bring some lab air in
     if (m.release > 0) m.release = Math.max(0, m.release - dt);
     var Clab = 1.0e7, G = (P.gen + m.extGen + (m.release > 0 ? 1e7 : 0)) * 60;  // particles per hour
     var V = ROOM.V, Qoutp = Math.max(Qsup + Qing, 1e-3);
@@ -1163,7 +1174,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-17-1';
+var BUILD='2026-12-17-2';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -2866,7 +2877,7 @@ function refreshPathColors(states){
 function updateStream(st,dt,speed,flows){
   var pos=st.geo.attributes.position.array, cols=st.geo.attributes.color.array;
   var q=flows[st.flow]||0, ff=Math.max(0,Math.min(3,q/flows.ref));
-  st.obj.visible=(st.name==='contam'||st.name==='pbx'?contamVisible:airVisible) && q>0.02;
+  st.obj.visible=!testDim && (st.name==='contam'||st.name==='pbx'?contamVisible:airVisible) && q>0.02;
   if(st.name==='contam') st.geo.setDrawRange(0,Math.round(st.count*(flows.contamFrac||1)));
   for(var i=0;i<st.count;i++){
     var pp=st.parts[i], p=st.paths[pp.k], tot=p.total;
@@ -2888,7 +2899,7 @@ function updateStream(st,dt,speed,flows){
   st.geo.attributes.position.needsUpdate=true;
   st.geo.attributes.color.needsUpdate=true;
 }
-var airVisible=true, contamVisible=true;
+var airVisible=true, contamVisible=true, testDim=false;   // testDim: the smoke test hides the airflow dots so the fog shows
 
 /* ---------------------------------------------- coloured air columns */
 var ribbons=new THREE.Group(); scene.add(ribbons);
@@ -3901,6 +3912,358 @@ function updateContainment(){
   setText('ct-g-A','fill point '+kfmt(s.PT101A)+' / '+f0(s.PT101A5)); setText('ct-g-B','room '+kfmt(s.PT101)+' / '+f0(s.PT101R5));
 }
 
+/* ================================================== pre-count tests in 3D (HMI tab "Pre-count tests")
+   The four tests of the commissioning guide §8 step 6, done before the ISO 14644-1 count: the HEPA leak scan
+   (on the bench), room pressure (door shut, then opened), LAF speed at the first-air nozzle, and the smoke test.
+   Display only: noExport keeps the test gear out of the CAD files. */
+var testGroup=new THREE.Group(); testGroup.userData.noExport=true; scene.add(testGroup);
+var TST={cur:null,i:0,t:0,st:0,k:0,gen:0,queue:[],res:{},leak:false,live:{},acc:{}};
+function readout(w){                                          // floating instrument display
+  var cv=document.createElement('canvas'); cv.width=384; cv.height=128;
+  var tx=new THREE.CanvasTexture(cv), sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false,transparent:true}));
+  sp.renderOrder=30; sp.scale.set(w,w/3,1); testGroup.add(sp); sp.visible=false;
+  sp.userData.set=function(a,b,col){
+    var c=cv.getContext('2d'); c.clearRect(0,0,384,128);
+    c.fillStyle='rgba(11,17,24,0.92)'; roundRect(c,3,3,378,122,12); c.fill();
+    c.strokeStyle=col||'#3ccf7a'; c.lineWidth=3; c.stroke();
+    c.textBaseline='middle'; c.fillStyle=col||'#3ccf7a'; c.font='600 46px "IBM Plex Mono", monospace'; c.fillText(a,18,46);
+    c.fillStyle='#b8c7d6'; c.font='21px "IBM Plex Mono", monospace'; c.fillText(b||'',18,100); tx.needsUpdate=true; };
+  return sp;
+}
+/* fog: soft points that ride a polyline, widen and fade; four age bands give the fading without per-point alpha */
+function poly(pts){ var v=pts.map(function(p){ return W(p[0],p[1],p[2]); }), cum=[0];
+  for(var i=1;i<v.length;i++) cum.push(cum[i-1]+v[i].distanceTo(v[i-1]));
+  return {v:v,cum:cum,total:cum[cum.length-1]}; }
+function polyAt(p,s,out){ var i=1; while(i<p.cum.length-1 && p.cum[i]<s) i++;
+  var t=Math.max(0,Math.min(1,(s-p.cum[i-1])/((p.cum[i]-p.cum[i-1])||1))); return out.copy(p.v[i-1]).lerp(p.v[i],t); }
+function Fog(cap,sizes,ops){
+  var f={P:[],B:[],cap:cap}; sizes=sizes||[0.9,1.6,2.4,3.2]; ops=ops||[0.7,0.5,0.32,0.15];
+  for(var i=0;i<4;i++){
+    var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(cap*3),3)); g.setDrawRange(0,0);
+    var pt=new THREE.Points(g,new THREE.PointsMaterial({size:sizes[i],map:dotTex,color:0xffffff,transparent:true,opacity:ops[i],depthWrite:false,sizeAttenuation:true}));
+    pt.frustumCulled=false; pt.renderOrder=9; testGroup.add(pt); f.B.push(pt);
+  }
+  return f;
+}
+function fogColor(f,c){ f.B.forEach(function(b){ b.material.color.copy(c); }); }
+function fogEmit(f,path,n,o){
+  for(var i=0;i<n && f.P.length<f.cap;i++) f.P.push({p:path,s:0,age:0,life:o.life||9,sp:(o.sp||8)*(0.8+Math.random()*0.4),
+    ox:Math.random()-0.5,oy:Math.random()-0.5,oz:Math.random()-0.5,spr:o.spread||1.5,sw:o.swirl||0,ph:Math.random()*6.28,j:o.jit||0.3});
+}
+var _fv=new THREE.Vector3();
+function fogTick(f,dt){
+  var cnt=[0,0,0,0], arr=f.B.map(function(b){ return b.geometry.attributes.position.array; });
+  for(var i=f.P.length-1;i>=0;i--){
+    var q=f.P[i]; q.age+=dt; q.s+=q.sp*(1-0.85*q.sw)*dt;
+    if(q.age>q.life || q.s>=q.p.total){ f.P.splice(i,1); continue; }
+    var a=q.age/q.life, k=Math.min(3,Math.floor(a*4)), o=cnt[k]*3, A=arr[k];
+    polyAt(q.p,q.s,_fv);
+    var sp=q.j+q.spr*Math.min(1,q.s/Math.max(q.p.total,1))+q.sw*4*a;     // the plume widens downstream
+    A[o]=_fv.x+q.ox*sp+q.sw*Math.sin(q.ph+q.age*2.2)*3*a;                 // weak air: the fog curls and hangs
+    A[o+1]=_fv.y+q.oy*sp*0.6+q.sw*a*2.5;
+    A[o+2]=_fv.z+q.oz*sp+q.sw*Math.cos(q.ph+q.age*1.7)*3*a;
+    cnt[k]++;
+  }
+  f.B.forEach(function(b,k){ b.geometry.setDrawRange(0,cnt[k]); b.geometry.attributes.position.needsUpdate=true; });
+}
+function fogClear(f){ f.P.length=0; f.B.forEach(function(b){ b.geometry.setDrawRange(0,0); }); }
+function fogTone(){ var c=T.scene; return (0.299*c.r+0.587*c.g+0.114*c.b)>0.5?new THREE.Color('#5f7387'):new THREE.Color('#eef3f8'); }
+var FOG=Fog(1600,[1.3,2.3,3.4,4.6],[0.85,0.6,0.38,0.18]), PUFF=Fog(600,[1.0,1.7,2.5,3.3],[0.9,0.65,0.4,0.18]);
+function fogRate(key,rate,dt){ TST.acc[key]=(TST.acc[key]||0)+rate*dt; var n=Math.floor(TST.acc[key]); TST.acc[key]-=n; return n; }
+var TMAT={dark:std(new THREE.Color('#2a3138'),{m:0.3,r:0.55}),orange:std(new THREE.Color('#e8792b'),{m:0.2,r:0.5}),
+  hose:std(new THREE.Color('#d8dee4'),{m:0.05,r:0.6}),glow:new THREE.MeshBasicMaterial({color:0xff7a2e})};
+
+/* --- 1 · HEPA leak test on the bench: test box + fan, smoke upstream, the H14 filter on top, counter probe above */
+var HB={x:74,z:8,y0:-3.2,bw:14,bh:16,a:7.2};
+HB.top=HB.y0+HB.bh; HB.face=HB.top+1.7;
+var hepaGear=new THREE.Group(); hepaGear.visible=false; testGroup.add(hepaGear);
+var HPR=new THREE.Group(), hose=null, hmap=null, hmapCtx=null;
+(function(){
+  var g=hepaGear, x=HB.x, z=HB.z, y0=HB.y0, bw=HB.bw, bh=HB.bh, a=HB.a;
+  var clear=new THREE.MeshStandardMaterial({color:T.acrylic.clone(),transparent:true,opacity:0.16,roughness:0.1,side:THREE.DoubleSide,depthWrite:false});
+  var bx=at(box(bw,bh,bw,clear),x,y0+bh/2,z); bx.add(new THREE.LineSegments(new THREE.EdgesGeometry(bx.geometry),MR.acrylicEdge)); g.add(bx);
+  g.add(at(box(bw+1,0.6,bw+1,MR.steel),x,HB.top+0.3,z));                      // top plate, the filter sits on it
+  var cv=document.createElement('canvas'); cv.width=cv.height=64; var c=cv.getContext('2d');
+  c.fillStyle='#f4f6f8'; c.fillRect(0,0,64,64); c.fillStyle='#d3dae1'; for(var i=0;i<64;i+=8) c.fillRect(i,0,3,64);
+  var pt=new THREE.CanvasTexture(cv); pt.wrapS=pt.wrapT=THREE.RepeatWrapping; pt.repeat.set(a/0.6,1);
+  g.add(at(box(a,1.4,a,new THREE.MeshStandardMaterial({map:pt,roughness:0.8})),x,HB.top+1.0,z));   // pleated H14 pack
+  [[0,-1],[0,1],[-1,0],[1,0]].forEach(function(d){                         // filter frame
+    g.add(at(box(d[0]?0.6:a+1.2,1.8,d[0]?a:0.6,MR.steel),x+d[0]*(a/2+0.3),HB.top+0.9,z+d[1]*(a/2+0.3))); });
+  var hc=document.createElement('canvas'); hc.width=hc.height=128; hmapCtx=hc.getContext('2d');
+  hmap=new THREE.CanvasTexture(hc);
+  var hm=new THREE.Mesh(new THREE.PlaneGeometry(a,a),new THREE.MeshBasicMaterial({map:hmap,transparent:true,depthWrite:false}));
+  hm.rotation.x=-Math.PI/2; hm.position.set(x,HB.face+0.04,z); hm.renderOrder=6; g.add(hm);
+  var fn=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,3,28),TMAT.dark); fn.rotation.z=Math.PI/2; at(fn,x-bw/2-1.5,y0+6,z); g.add(fn);   // test fan
+  HB.blades=new THREE.Group(); HB.blades.position.set(x-bw/2-3.1,y0+6,z);
+  for(var b=0;b<5;b++){ var bl=at(box(0.2,2.6,0.9,MR.steel),0,1.3,0); var hb=new THREE.Group(); hb.add(bl); hb.rotation.x=b*Math.PI*2/5; HB.blades.add(hb); }
+  g.add(HB.blades);
+  var pen=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,6,12),TMAT.hose); pen.rotation.x=Math.PI/2; at(pen,x+3.5,y0+2.4,z+bw/2+2); g.add(pen);   // smoke source
+  g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.45,12,8),TMAT.glow),x+3.5,y0+2.4,z+bw/2-1));
+  g.add(at(box(7,4.5,6,TMAT.dark),x+13,y0+2.25,z+3));                      // ISO 21501-4 particle counter
+  g.add(at(box(4.6,2.4,0.1,new THREE.MeshBasicMaterial({color:0x0b1118})),x+12.6,y0+2.6,z+6.05));
+  HPR.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.75,1.0,16,1,true),MR.steel),0,0.5,0));   // isokinetic probe, mouth down
+  HPR.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,3,10),MR.steel),0,2.5,0));
+  g.add(HPR);
+  hose=new THREE.Mesh(new THREE.BufferGeometry(),TMAT.hose); g.add(hose);
+  HB.read=readout(11); HB.read.position.set(x+13,y0+11,z+3); hepaGear.add(HB.read);
+})();
+function hoseTo(){ var p=HPR.position, c=W(HB.x+13,HB.y0+3,HB.z+3);
+  var pts=[W(p.x,p.y+4,p.z),W(p.x,p.y+7,p.z),W((p.x+c.x)/2+2,Math.max(p.y,c.y)+4,(p.z+c.z)/2+3),W(c.x-3.6,c.y,c.z)];
+  hose.geometry.dispose(); hose.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,0.24,6,false); }
+function hepaPaint(u,v,pct){
+  var px=(u/HB.a+0.5)*128, py=(v/HB.a+0.5)*128, c=hmapCtx;
+  c.fillStyle=pct>0.01?'rgba(230,57,53,0.85)':(pct>0.003?'rgba(240,166,48,0.6)':'rgba(60,207,122,0.32)');
+  c.beginPath(); c.arc(px,py,7,0,7); c.fill(); hmap.needsUpdate=true; }
+function hepaScanPath(){                                    // serpentine strokes (overlapping), then the edges and the seal
+  var a=HB.a, h=a/2, s=[], n=10, e=h-0.25;
+  for(var r=0;r<n;r++){ var v=-h+0.36+r*(a-0.72)/(n-1); if(r%2) s.push([e,v],[-e,v]); else s.push([-e,v],[e,v]); }
+  s.push([-e,h-0.1],[-h+0.1,h-0.1],[-h+0.1,-h+0.1],[h-0.1,-h+0.1],[h-0.1,h-0.1],[-h+0.1,h-0.1]);
+  var cum=[0]; for(var i=1;i<s.length;i++) cum.push(cum[i-1]+Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1]));
+  return {p:s,cum:cum,total:cum[cum.length-1]};
+}
+function scanSeg(S,d){ var i=1; while(i<S.cum.length-1 && S.cum[i]<d) i++; return i-1; }
+function scanAt(S,d){ var i=1; while(i<S.cum.length-1 && S.cum[i]<d) i++;
+  var t=Math.max(0,Math.min(1,(d-S.cum[i-1])/((S.cum[i]-S.cum[i-1])||1)));
+  return [S.p[i-1][0]+(S.p[i][0]-S.p[i-1][0])*t, S.p[i-1][1]+(S.p[i][1]-S.p[i-1][1])*t]; }
+var BOXSMOKE=[poly([[HB.x+3.5,HB.y0+2.4,HB.z+HB.bw/2-1.5],[HB.x+1.5,HB.y0+6,HB.z+2],[HB.x-1,HB.y0+11,HB.z-1],[HB.x,HB.top-0.6,HB.z]]),
+  poly([[HB.x+3.5,HB.y0+2.4,HB.z+HB.bw/2-1.5],[HB.x-3,HB.y0+5,HB.z+1],[HB.x-2,HB.y0+10,HB.z+3],[HB.x+1,HB.top-0.6,HB.z-1]])];
+
+/* --- 2 · room pressure: a door leaf for the test and a handheld manometer on the front wall */
+var doorPivot=new THREE.Group(); doorPivot.position.set(48,0,BZ+0.3); doorPivot.visible=false; testGroup.add(doorPivot);
+(function(){
+  var lm=new THREE.MeshStandardMaterial({color:T.acrylic.clone(),transparent:true,opacity:0.4,roughness:0.1,side:THREE.DoubleSide,depthWrite:false});
+  var leaf=at(box(18,34,0.4,lm),-9,20,0); leaf.add(new THREE.LineSegments(new THREE.EdgesGeometry(leaf.geometry),new THREE.LineBasicMaterial({color:0xf0a630}))); doorPivot.add(leaf);
+  doorPivot.add(at(box(0.8,6,0.8,MR.steel),-17,20,0.7));
+})();
+var manoGear=new THREE.Group(); manoGear.visible=false; testGroup.add(manoGear);
+(function(){
+  var x=22, y=27, z=BZ+1.6;
+  manoGear.add(at(box(5,8,1.6,new THREE.MeshStandardMaterial({color:'#f0b429',roughness:0.6})),x,y,z));
+  manoGear.add(at(box(3.8,2.6,0.1,new THREE.MeshBasicMaterial({color:0x0b1118})),x,y+1.6,z+0.85));
+  function tube(pts){ manoGear.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(function(p){ return W(p[0],p[1],p[2]); })),20,0.2,6,false),TMAT.hose)); }
+  tube([[x+1,y+4,z],[x+2,y+7,z+1],[x+3.6,y+7,BZ+1.2],[x+3.6,y+6,BZ+0.3]]);                 // + : the room, through a test port
+  manoGear.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,0.6,12),MR.steel),x+3.6,y+6,BZ+0.1));
+  tube([[x-1,y+4,z],[x-2.2,y+5.5,z+1],[x-3,y+1,z+2.4],[x-3,y-4,z+2.6]]);                     // − : open to the lab
+  HB.mano=readout(10); HB.mano.position.set(x,y+11,z+1); manoGear.add(HB.mano);
+})();
+var DOORPUFF=[]; for(var dp_i=0;dp_i<7;dp_i++){ var dx=32+dp_i*2.3, dy=6+((dp_i*13)%28);
+  DOORPUFF.push(poly([[dx,dy,BZ-5],[dx,dy,BZ+0.5],[dx+2,dy+1,BZ+7],[dx+4,dy+2,BZ+13]])); }
+
+/* --- 3 · LAF speed: hot-wire anemometer probe 20 mm below the nozzle outlet */
+var lafGear=new THREE.Group(); lafGear.visible=false; testGroup.add(lafGear);
+var LPR=new THREE.Group(); lafGear.add(LPR);
+(function(){
+  var rod=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,14,10),MR.steel); rod.rotation.x=Math.PI/2; at(rod,0,0,7.2); LPR.add(rod);
+  LPR.add(at(box(0.36,0.36,0.5,TMAT.orange),0,0,0.1));                  // sensor window at the tip
+  var hd=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,6,14),TMAT.dark); hd.rotation.x=Math.PI/2; at(hd,0,0,17); LPR.add(hd);
+  var sq=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([W(-2,0,-2),W(2,0,-2),W(2,0,2),W(-2,0,2)]),
+    new THREE.LineBasicMaterial({color:0xf0a630})); sq.position.set(NZ.x,NZ.y-2,NZ.z); lafGear.add(sq);   // the 40 × 40 mm measuring plane
+  HB.laf=readout(7); HB.laf.position.set(NZ.x+5.5,NZ.y+2.5,NZ.z+3); lafGear.add(HB.laf);
+  HB.dots=[]; for(var i=0;i<6;i++){ var d=new THREE.Mesh(new THREE.SphereGeometry(0.28,10,8),new THREE.MeshBasicMaterial({color:0x3ccf7a})); d.visible=false; lafGear.add(d); HB.dots.push(d); }
+})();
+var LAFPTS=[[0,0],[-1,-1],[1,-1],[-1,1],[1,1]], LAFF=[1.05,0.97,1.0,0.96,0.99];
+function lafMean(){ return 0.4*Math.max(0,m.s.FT102)/3600/((NZ.a/100)*(NZ.a/100)); }   // the LAF takes 40 % of the supply through 40 × 40 mm
+
+/* --- 4 · smoke test: fog paths at the nozzle, the needles, the operator, the pass box and the room door */
+function lowEx(z){ var gz=GZ(z), gy=GRILLE[0][0]; return [[16,4.6,(z+gz)/2],[3.2,gy,gz],[0.6,gy,gz]]; }
+var SMK={nozzle:[],needle:[],operator:[],passbox:[],door:[]};
+[[-2,0],[2,0],[0,-2],[0,2]].forEach(function(d){ var x=NZ.x+d[0], z=NZ.z+d[1];
+  SMK.nozzle.push(poly([[x,NZ.y-0.3,z],[x,VF.deck+5,z],[x,VF.deck+2.2,z],[x-5,VF.deck-1.5,z]].concat(lowEx(z)))); });
+[[-1.6,-1],[1.6,1],[-1.6,1],[1.6,-1]].forEach(function(d){ var x=NZ.x+d[0], z=NZ.z+d[1];
+  SMK.needle.push(poly([[x,VF.deck+3.6,z],[x,VF.deck+2.2,z],[x-5,VF.deck-1.5,z]].concat(lowEx(z)))); });
+function xyz(path){ return path.map(function(p){ return [p[0],p[1],p[2]]; }); }
+SMK.operator=[poly(xyz(PATHS.contam)),poly(xyz(PATHS.contam2)),poly(xyz(PATHS.contam3))];
+SMK.passbox=[poly(xyz(PATHS.pbx))];
+SMK.door=[poly([[39,22,BZ-2.5],[38,12,18],[30,6,12]].concat(lowEx(10)))];
+var SMKSRC={nozzle:W(NZ.x,NZ.y-0.3,NZ.z),needle:W(NZ.x,VF.deck+3.6,NZ.z),operator:W(OPW.x,20,OPW.z),
+  passbox:W((PBX.x0+PBX.x1)/2,(PBX.y0+PBX.y1)/2,PBX.zi-0.5),door:W(39,22,BZ-2.5)};
+var smokeGear=new THREE.Group(); smokeGear.visible=false; testGroup.add(smokeGear);
+var WAND=new THREE.Group(); smokeGear.add(WAND);
+(function(){ var w=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,7,10),TMAT.dark); w.rotation.z=Math.PI/2.6; at(w,3,1.4,0); WAND.add(w);
+  WAND.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.4,10,8),TMAT.orange),0,0,0));
+  HB.smk=readout(9); smokeGear.add(HB.smk); })();
+
+/* --- test sequences: each test is a list of phases {s: step text, dur (real s) or until(), k: simulation speed} */
+function camTo(t,theta,phi,r){ VIEWS.custom={t:t,theta:theta,phi:phi,r:r}; camTouched=true; goView('custom'); }
+function rnd(a){ return (Math.random()*2-1)*a; }
+var TESTS=[
+  {id:'hepa',t:'HEPA leak test (each H14, on the bench)',eq:'ISO 21501-4 counter, test box + fan, smoke source',pass:'≤ 0.01 % of upstream at every point',
+   d:'The filter sits on a test box with a fan; smoke ≥ 10⁷ /m³ upstream. The counter probe scans the clean face 1–3 cm away in overlapping strokes, then the frame edges and the seal.'},
+  {id:'dp',t:'Room pressure',eq:'PDT-101 + digital manometer 0–100 Pa',pass:'+15 ±2 Pa, steady 5 min; A02 on door open',
+   d:'Door shut, system running, 10 min to settle; PDT-101 checked against a handheld manometer, three readings over 5 min. Then the door is opened: A02 must come up, and the pressure must recover once it is shut.'},
+  {id:'laf',t:'LAF speed at the first-air nozzle',eq:'hot-wire anemometer, Ø3 mm probe',pass:'0.36–0.54 m/s, each within ±20 % of the mean',
+   d:'20 mm below the 40 × 40 mm outlet: the centre and the middle of each quarter, 15 s average each, then once at needle height. Change the supply flow (Inputs) to see it fail.'},
+  {id:'smoke',t:'Smoke test (airflow visualisation)',eq:'water-fog generator, video',pass:'down onto the needles, then to the low exhausts',
+   d:'Water fog at the nozzle edge and beside the needles, then near the operator, at the pass-box inner door and at the room door. It must go down and away to the low exhausts, never towards the filler. The fog itself lifts PT-101 (and its alarms) for a while, so 15 min to clear, then PT-101 is checked.'}
+];
+function seqHepa(){
+  var S=hepaScanPath(), L=TST.live, sp=2.5*4;               // 2.5 cm/s scan speed, shown 4× faster
+  L.Cu=0; L.max=0; L.at=null; L.leak=TST.leak?(Math.random()<0.5?[rnd(2.4),rnd(2.4)]:[HB.a/2-0.1,rnd(2.6)]):null;
+  return [
+    {s:'Test box: fan on, smoke into the box',dur:1.6,enter:function(){ hepaGear.visible=true; hmapCtx.clearRect(0,0,128,128); hmap.needsUpdate=true;
+       HPR.position.set(HB.x+HB.a/2+2.5,HB.face+5,HB.z); hoseTo(); HB.read.visible=true; HB.read.userData.set('—','counter warming up','#8ca0b3');
+       camTo([HB.x+5,HB.top-4,HB.z+2],0.3,1.12,58); }},
+    {s:'Upstream challenge (counter on the box port)',dur:2.4,tick:function(dt,t){ L.Cu=1.2e7*(0.98+0.04*Math.random())*Math.min(1,t/1.6);
+       HB.read.userData.set(L.Cu.toExponential(2).replace('e+','e'),'/m³ upstream · need ≥ 1e7','#49aeff'); }},
+    {s:'Scanning the face in overlapping strokes, 1–3 cm away',until:function(t){ return t*sp>=S.total; },tick:function(dt,t){
+       var d=Math.min(S.total,t*sp), q=scanAt(S,d), u=q[0], v=q[1];
+       HPR.position.set(HB.x+u,HB.face+2,HB.z+v); hoseTo();
+       var r=L.Cu*1e-5*(0.4+Math.random()*1.2);
+       if(L.leak){ var dd=Math.hypot(u-L.leak[0],v-L.leak[1]); r+=L.Cu*0.004*Math.exp(-dd*dd/0.2); }
+       var pct=r/L.Cu*100; if(pct>L.max){ L.max=pct; if(pct>0.01) L.at=[u,v]; }
+       hepaPaint(u,v,pct);
+       HB.read.userData.set(kfmt(r)+' /m³',(pct<0.001?'<0.001':pct.toFixed(pct<0.1?3:2))+' % of upstream',pct>0.01?'#ff6b6b':'#3ccf7a');
+       TST.step2=d>S.cum[19]?'edges and seal':'stroke '+Math.min(10,1+Math.floor(scanSeg(S,d)/2))+' of 10';
+       if(L.leak) fogEmit(FOG,LEAKJET,fogRate('jet',25,dt),{sp:5,life:3,spread:0.4,jit:0.1}); }},
+    {s:'Result',dur:0.5,exit:function(){
+       var ok=L.max<=0.01;
+       TST.res.hepa={ok:ok,v:'max '+L.max.toFixed(4)+' % of upstream ('+kfmt(L.Cu)+' /m³)',
+         note:ok?'no leak: fit the filter':'leak '+(Math.abs(L.at[0])>HB.a/2-0.3||Math.abs(L.at[1])>HB.a/2-0.3?'at the frame seal':'in the media')+' at '+f0((L.at[0]+HB.a/2)*10)+' × '+f0((L.at[1]+HB.a/2)*10)+' mm: reseal with polyurethane and retest'};
+       HB.read.userData.set(ok?'PASS':'FAIL','max '+L.max.toFixed(4)+' %',ok?'#3ccf7a':'#ff6b6b'); }}
+  ];
+}
+var LEAKJET=null;
+function seqDp(){
+  var L=TST.live; L.r=[]; L.min=99; L.a02=false; L.rec=null; L.ang=0; L.on=m.on;
+  function mano(){ return (m.x.dp||0)+0.2+rnd(0.15); }
+  function show(){ var v=mano(); L.m=v; HB.mano.userData.set(sgn(v)+' Pa','PDT-101 '+sgn(m.s.PDT101)+' Pa',Math.abs(v-15)<=2?'#3ccf7a':'#f0a630'); }
+  return [
+    {s:'Door shut, system running: settling 10 min',k:60,until:function(){ return TST.st>=600; },enter:function(){
+       doorPivot.visible=true; doorPivot.rotation.y=0; m.doorOpen=false; manoGear.visible=true; HB.mano.visible=true;
+       camTo([30,20,BZ+4],0.62,1.3,68); },tick:show},
+    {s:'Three readings over 5 min',k:60,until:function(){ return TST.st>=300; },tick:function(){ show();
+       if(L.r.length<3 && TST.st>=(L.r.length+1)*100) L.r.push([m.s.PDT101,L.m]); }},
+    {s:'Door opened: watching for alarm A02',k:4,until:function(){ return L.a02 || TST.st>=90; },enter:function(){ m.doorOpen=true; },
+     tick:function(dt){ show(); L.ang=Math.min(1.25,L.ang+dt*1.4); doorPivot.rotation.y=L.ang; L.min=Math.min(L.min,m.s.PDT101);
+       L.a02=m.alarms.some(function(x){ return x.id==='A02'; });
+       var n=m.a.Qsup>0.3?fogRate('door',90*L.ang/1.25,dt):0;
+       for(var j=0;j<n;j++) fogEmit(PUFF,DOORPUFF[Math.floor(Math.random()*DOORPUFF.length)],1,{sp:9,life:2.6,spread:2.2,jit:0.6}); }},
+    {s:'Door shut: pressure recovering',k:4,until:function(){ return (m.s.PDT101>=13 && TST.st>3) || TST.st>=240; },enter:function(){ m.doorOpen=false; },
+     tick:function(dt){ show(); L.ang=Math.max(0,L.ang-dt*1.4); doorPivot.rotation.y=L.ang; },exit:function(){ L.rec=m.s.PDT101>=13?TST.st:null; }},
+    {s:'Result',dur:0.5,exit:function(){
+       var inb=L.r.length===3 && L.r.every(function(r){ return r[0]>=13&&r[0]<=17&&Math.abs(r[0]-r[1])<=1; });
+       var ok=inb && L.a02 && L.rec!=null;
+       TST.res.dp={ok:ok,v:L.r.map(function(r){ return sgn(r[0])+'/'+sgn(r[1]); }).join(' · ')+' Pa (PDT-101/manometer)',
+         note:!L.on?'the system was stopped: start it and repeat':(ok?'A02 on door open (lowest '+sgn(L.min)+' Pa), back to +13 Pa in '+f0(L.rec)+' s':
+           (!inb?'pressure outside +15 ±2 Pa or the two instruments disagree by more than 1 Pa':(!L.a02?'A02 did not come up with the door open':'did not recover after the door was shut')))};
+       HB.mano.userData.set(ok?'PASS':'FAIL',L.r.length?'readings '+L.r.map(function(r){ return f1(r[0]); }).join(' / '):'',ok?'#3ccf7a':'#ff6b6b'); }}
+  ];
+}
+function seqLaf(){
+  var L=TST.live, ph=[], park=W(NZ.x,NZ.y-2,NZ.z+12), from=park.clone(); L.v=[]; L.nh=null;
+  ph.push({s:'Anemometer to the nozzle; LAF set by FT-102',dur:1.2,enter:function(){ lafGear.visible=true; HB.laf.visible=true;
+     HB.dots.forEach(function(d){ d.visible=false; }); LPR.position.copy(park); camTo([NZ.x,NZ.y-2.5,NZ.z],-0.5,1.22,32);
+     HB.laf.userData.set('— m/s','FT-102 '+f2(m.s.FT102)+' m³/h','#8ca0b3'); }});
+  LAFPTS.concat([[0,0,1]]).forEach(function(q,i){
+    var nh=q.length>2, to=W(NZ.x+q[0],NZ.y-(nh?6:2),NZ.z+q[1]), acc=0, n=0;
+    ph.push({s:nh?'At needle height (60 mm below the outlet)':'Point '+(i+1)+' of 5, 20 mm below the outlet',dur:0.7,
+      enter:function(){ from.copy(LPR.position); },tick:function(dt,t){ LPR.position.copy(from).lerp(to,smooth(t/0.7)); }});
+    ph.push({s:nh?'Needle height: 15 s average':'Point '+(i+1)+': 15 s average',dur:1.7,enter:function(){ acc=0; n=0; },tick:function(){
+      var v=lafMean()*(nh?0.95:LAFF[i])*(1+rnd(0.04)); acc+=v; n++;
+      HB.laf.userData.set(f2(v)+' m/s',(nh?'needle height':'point '+(i+1)+'/5')+' · avg '+f2(acc/n),v>=0.36&&v<=0.54?'#3ccf7a':'#f0a630'); },
+      exit:function(){ var a=n?acc/n:0; if(nh) L.nh=a; else { L.v.push(a); var d=HB.dots[i]; d.position.copy(to); d.visible=true;
+        d.material.color.set(a>=0.36&&a<=0.54?0x3ccf7a:0xff6b6b); } }});
+  });
+  ph.push({s:'Result',dur:0.5,exit:function(){
+    var mean=L.v.reduce(function(a,b){ return a+b; },0)/L.v.length;
+    var ok=L.v.every(function(v){ return v>=0.36&&v<=0.54&&Math.abs(v-mean)<=0.2*mean; });
+    TST.res.laf={ok:ok,v:L.v.map(f2).join(' · ')+' m/s (mean '+f2(mean)+')',
+      note:(ok?'in range':(mean<0.36?'too slow: raise the supply flow or the LAF share':(mean>0.54?'too fast: lower the supply flow':'uneven: check the honeycomb')))+' · needle height '+f2(L.nh)+' m/s'+(L.nh<0.36?' (below 0.36: lengthen the nozzle)':'')};
+    HB.laf.userData.set(ok?'PASS':'FAIL','mean '+f2(mean)+' m/s',ok?'#3ccf7a':'#ff6b6b'); }});
+  return ph;
+}
+function seqSmoke(){
+  // L.pre: the normal room level, the steady count from what people and the process shed
+  var L=TST.live; L.pre=P.gen*60/Math.max(P.flow,0.5); L.peak=0; L.flowOk=m.on && (m.a.Qsup||0)>=0.8*Math.max(P.flow,0.5); L.lafOk=lafMean()>=0.36&&lafMean()<=0.54;
+  L.dpOk=m.s.PDT101>=10; L.on=m.on;
+  function src(key,txt,view,dur,lafPart){ return {s:txt,dur:dur,enter:function(){ smokeGear.visible=true; WAND.position.copy(SMKSRC[key]); HB.smk.visible=true;
+      HB.smk.position.copy(SMKSRC[key]).add(W(-6,6,4)); HB.smk.scale.set(view||key!=='nozzle'&&key!=='needle'?14:9,(view||key!=='nozzle'&&key!=='needle'?14:9)/3,1); HB.smk.userData.set('fog on',txt.split(':')[0].toLowerCase(),'#eef3f8'); if(view) camTo(view[0],view[1],view[2],view[3]); TST.gen=2e5; },
+    tick:function(dt){ L.peak=Math.max(L.peak,m.s.PT101); var q=Math.max(0,Math.min(1.3,(m.a.Qsup||0)/Math.max(P.flow,0.5))), sw=L.flowOk?(lafPart&&!L.lafOk?0.5:0):1;
+      var ps=SMK[key], n=fogRate('smk',lafPart?90:120,dt); for(var j=0;j<n;j++) fogEmit(FOG,ps[Math.floor(Math.random()*ps.length)],1,{sp:(lafPart?13:8)*Math.max(q,0.15),life:lafPart?7:9,spread:lafPart?1.6:2.6,swirl:sw,jit:0.4}); },
+    exit:function(){ TST.gen=0; }}; }
+  var near=[[NZ.x,15,NZ.z],-0.5,1.2,38], room=[[25,17,3],0.2,1.25,82];
+  return [
+    {s:'Fog generator ready (water fog, video running)',dur:0.8,enter:function(){ testDim=true; fogColor(FOG,fogTone()); camTo(near[0],near[1],near[2],near[3]); }},
+    src('nozzle','Nozzle edge: must go straight down onto the needles',null,5,true),
+    src('needle','Beside the needles: down and away, no back-flow',null,4.5,true),
+    src('operator','Near the operator: down to exhaust terminal 3',room,4.5,false),
+    src('passbox','Pass-box inner door: down to the partition exhausts',null,4,false),
+    src('door','Room door: down and away, never towards the filler',null,4,false),
+    {s:'Fog clearing',dur:3,enter:function(){ HB.smk.visible=false; WAND.visible=false; },exit:function(){ WAND.visible=true; }},
+    {s:'Waiting 15 min for the room to clear (PT-101)',k:90,enter:function(){ testDim=false; },until:function(){ return TST.st>=900; },tick:function(){ L.post=m.s.PT101; }},
+    {s:'Result',dur:0.5,exit:function(){
+      var clear=m.s.PT101<=1.3*L.pre, ok=L.flowOk&&L.lafOk&&L.dpOk&&clear;
+      TST.res.smoke={ok:ok,v:'PT-101 peak '+kfmt(L.peak)+' → '+kfmt(m.s.PT101)+' /m³ after 15 min (normal '+kfmt(L.pre)+')',
+        note:!L.on?'no airflow: the system was stopped, the fog hung in the room':(!L.flowOk?'supply flow too low: the fog drifted':(!L.lafOk?'weak first air: the fog curled at the nozzle':
+          (!L.dpOk?'room pressure low: fog could come in at the door':(!clear?'PT-101 not back to normal yet: wait longer':'straight down onto the needles, then to the low exhausts'))))};
+      HB.smk.visible=false; }}
+  ];
+}
+var SEQ={hepa:seqHepa,dp:seqDp,laf:seqLaf,smoke:seqSmoke};
+function testStart(id){
+  testEnd(true);
+  if(!state.playing) $('btnPlay').click();
+  [hepaGear,doorPivot,manoGear,lafGear,smokeGear].forEach(function(g){ g.visible=false; });
+  fogClear(FOG); fogClear(PUFF); TST.live={}; delete TST.res[id];
+  fogColor(FOG,fogTone()); fogColor(PUFF,T.fresh);
+  TST.cur={id:id,ph:SEQ[id]()}; TST.i=-1; testNext();
+  if(id==='hepa' && TST.live.leak){ var lk=TST.live.leak; LEAKJET=poly([[HB.x+lk[0],HB.face,HB.z+lk[1]],[HB.x+lk[0],HB.face+5,HB.z+lk[1]],[HB.x+lk[0]+1,HB.face+12,HB.z+lk[1]+0.5]]); }
+  updateTests(true);
+}
+function testNext(){
+  var c=TST.cur; if(!c) return;
+  var p=c.ph[TST.i]; if(p && p.exit) p.exit();
+  TST.i++; TST.t=0; TST.st=0; TST.step2='';
+  if(TST.i>=c.ph.length){ TST.cur=null; TST.k=0; TST.gen=0; m.doorOpen=false;
+    if(TST.queue.length) testStart(TST.queue.shift()); else updateTests(true); return; }
+  p=c.ph[TST.i]; TST.k=p.k||0; if(p.enter) p.enter(); updateTests(true);
+}
+function testEnd(keepQueue){
+  testDim=false; TST.acc={};
+  TST.cur=null; TST.k=0; TST.gen=0; m.doorOpen=false; doorPivot.rotation.y=0; if(!keepQueue) TST.queue=[];
+}
+function testTick(dt){                                   // called every frame while the simulation plays
+  var c=TST.cur;
+  if(c){ var p=c.ph[TST.i]; TST.t+=dt; TST.st+=dt*(TST.k||state.simSpeed);
+    if(p.tick) p.tick(dt,TST.t);
+    if(p.until?p.until(TST.t):TST.t>=p.dur) testNext(); }
+  if(hepaGear.visible){ HB.blades.rotation.x+=dt*18;
+    if(TST.cur && TST.cur.id==='hepa') fogEmit(FOG,BOXSMOKE[Math.random()<0.5?0:1],fogRate('box',70,dt),{sp:6,life:4,spread:3.5,jit:0.6}); }
+  fogTick(FOG,dt); fogTick(PUFF,dt);
+}
+/* HMI pane */
+STT.run=['run','▶ RUNNING']; STT.idle=['','NOT RUN']; STT.pass=['ok','✓ PASS']; STT.fail=['bad','✕ FAIL'];
+$('pane-ts').innerHTML='<div class="ct ts">'+
+  '<div class="ct-top"><div class="ct-sum"><span class="stt" id="ts-pill">–</span><b id="ts-sum">–</b></div>'+
+  '<div class="ts-btns"><button class="hbtn" id="tsAll" type="button">Run all four</button><button class="hbtn" id="tsStop" type="button">Stop · clear</button></div></div>'+
+  '<p class="note" id="ts-now" style="margin:0">Commissioning guide §8 step 6: do these four tests, in this order, before the ISO 14644-1 count (step 5). Each one runs in the 3D view; the simulation speeds up for the waiting times.</p>'+
+  '<div class="ct-list">'+TESTS.map(function(x,i){
+    return '<div class="cbar"><span class="stt" id="ts-s-'+x.id+'">–</span><div><h5>'+(i+1)+' · '+esc(x.t)+'</h5><p>'+esc(x.d)+'</p>'+
+      '<div class="ts-act"><button class="hbtn" type="button" data-run="'+x.id+'">Run in 3D</button>'+
+      (x.id==='hepa'?'<label class="ts-opt"><input type="checkbox" id="tsLeak"> add a pinhole leak</label>':'')+'</div></div><b id="ts-v-'+x.id+'">–</b></div>'; }).join('')+'</div>'+
+  '<div style="overflow-x:auto"><table class="sens ct-lim"><thead><tr><th>Pre-count test</th><th>Equipment</th><th>Pass</th><th>Reading</th><th>Result</th></tr></thead><tbody>'+
+  TESTS.map(function(x){ return '<tr><td>'+esc(x.t)+'</td><td>'+esc(x.eq)+'</td><td>'+esc(x.pass)+'</td><td class="v" id="ts-r-'+x.id+'">—</td><td id="ts-q-'+x.id+'">—</td></tr>'; }).join('')+
+  '</tbody></table></div></div>';
+$('pane-ts').addEventListener('click',function(e){ var b=e.target.closest('[data-run]'); if(b){ TST.queue=[]; testStart(b.dataset.run); } });
+$('tsLeak').addEventListener('change',function(){ TST.leak=this.checked; });
+$('tsAll').addEventListener('click',function(){ TST.queue=['dp','laf','smoke']; testStart('hepa'); });
+$('tsStop').addEventListener('click',function(){ testEnd(false); fogClear(FOG); fogClear(PUFF);
+  [hepaGear,doorPivot,manoGear,lafGear,smokeGear].forEach(function(g){ g.visible=false; }); updateTests(true); });
+function updateTests(){
+  var done=0, pass=0;
+  TESTS.forEach(function(x){
+    var r=TST.res[x.id], run=TST.cur&&TST.cur.id===x.id;
+    setStt('ts-s-'+x.id,run?'run':(r?(r.ok?'pass':'fail'):'idle'));
+    if(r){ done++; if(r.ok) pass++; }
+    var p=run?TST.cur.ph[TST.i]:null;
+    setText('ts-v-'+x.id,run?(p.s+(TST.step2?' · '+TST.step2:'')+(TST.k?' · simulation '+TST.k+'×':'')):(r?r.v+' · '+r.note:'not run yet'));
+    setText('ts-r-'+x.id,r?r.v:'—'); setText('ts-q-'+x.id,r?(r.ok?'PASS':'FAIL')+' · '+r.note:'—');
+  });
+  setStt('ts-pill',TST.cur?'run':(done===4?(pass===4?'pass':'fail'):'idle'));
+  setText('ts-sum',TST.cur?('Running: '+TESTS.filter(function(x){ return x.id===TST.cur.id; })[0].t+(TST.queue.length?' (then '+TST.queue.length+' more)':'')):
+    (done===4?(pass===4?'All four passed: ready for the ISO 14644-1 count.':pass+' of 4 passed: fix and repeat the failed test before counting.'):done+' of 4 done'));
+}
+
 /* tab switching + collapse */
 var activePane='ov';
 $('hmiTabs').addEventListener('click',function(e){
@@ -3952,7 +4315,7 @@ function isoBand(a){
 }
 function updateHMI(force){
   var s=m.s, k=m.kpi, a=m.a, pw=m.pw, S=P[m.season];
-  setText('clock','t = '+hms(m.t)+' · '+state.simSpeed+'×');
+  setText('clock','t = '+hms(m.t)+' · '+(TST.k?TST.k+'× (test)':state.simSpeed+'×'));
   // KPI bar
   setText('k-ach',f1(k.ach)); setText('kd-ach','/h · '+f2(s.FT102)+' ÷ '+RigModel.ROOM.V.toFixed(4)+' m³');
   setText('k-dp',sgn(s.PDT101)+' Pa'); setText('kd-dp','set +'+f0(P.dp)+' Pa');
@@ -3996,6 +4359,8 @@ function updateHMI(force){
     $('m-rhc').setAttribute('opacity',String(0.2+0.8*m.act.rh));
     $('fl-f').style.opacity=a.Qfa>0.05?'.85':'0'; $('fl-s').style.opacity=a.Qsup>0.05?'.85':'0'; $('fl-r').style.opacity=a.Qsup>0.05?'.85':'0';
     $('fl-ra').style.opacity=a.Qsup>0.05&&!dvH?'.85':'0'; $('fl-rb').style.opacity=a.Qsup>0.05&&dvH?'.85':'0';
+  } else if(activePane==='ts'){
+    updateTests();
   } else if(activePane==='sn'){
     IO.forEach(function(r,i){ setText('io-'+i,r[2]()); });
   } else if(activePane==='lp'){
@@ -4425,7 +4790,7 @@ function inputRows(){
 }
 
 /* ------------------------------------------- capture: copy the values of a screen, save it as PNG, full screen */
-var TABNAME={ov:'Overview',in:'Inputs & set points',sn:'Sensors',lp:'Control loops',en:'Energy & CO₂',ct:'Containment',tr:'Trends',al:'Alarms',dl:'Data log'};
+var TABNAME={ov:'Overview',in:'Inputs & set points',sn:'Sensors',lp:'Control loops',en:'Energy & CO₂',ct:'Containment',ts:'Pre-count tests',tr:'Trends',al:'Alarms',dl:'Data log'};
 function txt(el){ return el?el.textContent.replace(/\s+/g,' ').trim():''; }
 function paneRows(p){
   var el=$('pane-'+p), r=[];
@@ -4455,6 +4820,7 @@ function paneRows(p){
     Array.prototype.forEach.call(el.querySelectorAll('.cbar'),function(k){ r.push([txt(k.querySelector('h5')),txt(k.querySelector('b')),txt(k.querySelector('.stt'))]); });
     Array.prototype.forEach.call(el.querySelectorAll('table tr'),function(tr){ r.push(Array.prototype.map.call(tr.children,txt)); });
     return r; }
+  if(p==='ts'){ Array.prototype.forEach.call(el.querySelectorAll('table tr'),function(tr){ r.push(Array.prototype.map.call(tr.children,txt)); }); return r; }
   if(p==='al'){ r.push(['','State','Alarm','Text','Severity']);
     Array.prototype.forEach.call(el.querySelectorAll('.arow'),function(a){ r.push(Array.prototype.map.call(a.children,txt)); }); return r; }
   Array.prototype.forEach.call(el.querySelectorAll('table tr'),function(tr){ var c=Array.prototype.map.call(tr.children,txt); if(c[c.length-1]==='in'||c[c.length-1]==='out'||c[c.length-1]==='calc'||c[c.length-1]==='') c.pop(); r.push(c); });
@@ -4977,8 +5343,9 @@ function frame(){
   tagGroup.visible = $('cbTags').checked && far && cam.r<125;   // whole-box view: values are on the HMI
   ductFlow.visible = ductFlowOn && rigDucts.visible && state.explode<0.25;
   if(state.playing){
-    var sdt=dt*state.simSpeed, n=Math.min(400,Math.max(1,Math.ceil(sdt/0.05)));
-    m.extGen=CR.pb.innerOpen?15000:0;                    // pass-box inner door open: a short burst of particles
+    var sdt=dt*(TST.k||state.simSpeed), n=Math.min(400,Math.max(1,Math.ceil(sdt/0.05)));
+    testTick(dt);                                        // a pre-count test in progress (HMI Pre-count tests tab)
+    m.extGen=(CR.pb.innerOpen?15000:0)+TST.gen;          // pass-box inner door open: a short burst of particles; smoke-test fog
     for(var i=0;i<n;i++){ RigModel.step(m,sdt/n); logTick(); }
     contamRoute(m.act.dv>0.5);
     var fl=flows(); showRibbons(fl);
@@ -5019,7 +5386,7 @@ setTimeout(function(){ if(!camTouched) goView('front'); },700);   // again once 
 var fl0=flows(); for(var s0=0;s0<STREAMS.length;s0++) updateStream(STREAMS[s0],0,0,fl0);
 updateDuctFlow(0,0,fl0); setDuctAir($('cbDuctAir').checked);
 updateRefrig(0,0,1); updateSignals(0); actuatorVisuals(); updateHMI(true); updateTags(); drawScreen();
-window.__rig={model:m,goView:goView,view:function(){ return {front:VIEWS.front,aspect:camera.aspect,cam:cam,stage:[stage.clientWidth,stage.clientHeight],canvas:[canvas.width,canvas.height,canvas.clientWidth]}; },state:state,zones:zoneGroup,ductFlow:ductFlow,build:BUILD,setView:function(d){ VIEWS.custom=d; goView('custom',true); }};
+window.__rig={model:m,goView:goView,view:function(){ return {front:VIEWS.front,aspect:camera.aspect,cam:cam,stage:[stage.clientWidth,stage.clientHeight],canvas:[canvas.width,canvas.height,canvas.clientWidth]}; },state:state,zones:zoneGroup,ductFlow:ductFlow,build:BUILD,tests:TST,setView:function(d){ VIEWS.custom=d; goView('custom',true); }};
 frame();
 })();
 

@@ -164,7 +164,7 @@ V · dC/dt = Q<sub>sup</sub> · C<sub>sup</sub> + Q<sub>in</sub> · C<sub>lab</s
 - **Supply.** Outdoor air at 2 × 10⁷ /m³ (the pre-filter takes out 10 % at 0.5 µm) passes the bag filter (64 % at 0.5 µm), the AHU's H13 HEPA and an H14 BIBO terminal (each 99.995 % at 0.5 µm). Nothing is recirculated.
 - **Exhaust.** After the H14 exhaust terminals PT-102 normally reads only a few particles per m³. A release at the filler or a leaking exhaust filter pushes it over the trip level, and DV-101 sends the exhaust round the air pump through FAN-103B.
 - **Ingress.** Lab air at 10⁷ /m³ gets in only when the room pressure falls: Q<sub>in</sub> = 0.08 · e<sup>−ΔP/3 Pa</sup> m³/h, plus any reverse leak.
-- **Generation.** G is the particles shed by the operator and the line. The default is 12 000 /min at rig scale, editable as *Particles shed ≥0.5 µm /min*. The pass box adds 15 000 /min while its inner door is open.
+- **Generation.** G is the particles shed by the operator and the line. The default is 12 000 /min at rig scale, editable as *Particles shed ≥0.5 µm /min*. The pass box adds about 2 500 particles per transfer (a quarter of the 1 L of lab air in the box mixes into the room; the room is 15 Pa above the box) at 10 transfers an hour, whatever the simulation speed.
 - **Fill point.** The first air captures 99 % of the room air, so the fill point sees C<sub>sup</sub> + 1 % of C<sub>room</sub>, plus a little from vial handling. The capture falls if the supply airflow drops.
 
 At the defaults, the room reads about 121 000 /m³ (Grade B in operation) and the fill point about 1 500 /m³ (Grade A). Set *Room pressure* to 0 Pa, or raise the shedding, and the alarms and the Containment screen react.

@@ -10,7 +10,7 @@ if(!window.THREE){document.querySelector('.legend').insertAdjacentHTML('beforeen
 /* Stale-cache guard. GitHub Pages lets browsers keep files for up to 10 minutes, so right after an update
    an old cached page can meet this newer script (or the other way round) and the scene fails to start.
    The page names the build it belongs to; on a mismatch, load it once more under a fresh URL. */
-var BUILD='2026-12-17-2';
+var BUILD='2026-12-17-3';
 var appEl=document.getElementById('app'), pageBuild=appEl?appEl.getAttribute('data-build'):null;
 if(pageBuild!==BUILD){
   var q=new URLSearchParams(location.search);
@@ -4152,6 +4152,18 @@ window.__rigExportCAD=function(){
 };
 
 /* ----------------------------------------------------------------- loop */
+/* Pass box. The box holds about 1 L of lab air (10⁷ /m³ ≥0.5 µm: 10 000 particles). The room is 15 Pa above the box,
+   so when the inner door opens, room air flows into the box; about a quarter of the box air mixes into the room:
+   2 500 particles per transfer, at 10 transfers an hour. The amount per transfer is fixed in simulated time, so the
+   room count does not depend on the animation or simulation speed (the door animation itself runs every 40 s). */
+var PB_N=2500, PB_PER_H=10, pbLeft=0, pbNow=0, pbWas=false;
+function pbGen(dt,sdt){
+  var open=CR.pb.innerOpen, vs=Math.max(state.speed,0.05);
+  if(open && !pbWas){ pbNow=PB_N*Math.min(1,40*(TST.k||state.simSpeed)/vs/(3600/PB_PER_H)); pbLeft=pbNow; }
+  pbWas=open;
+  if(!open || pbLeft<=0 || sdt<=0) return 0;
+  var p=Math.min(pbLeft,pbNow*dt*vs/7.4); pbLeft-=p; return p*60/sdt;   // released over the ≈7.4 s the inner door is open
+}
 var clock=new THREE.Clock(), time=0, uiT=1, scrT=1, colT=1;
 if(window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches){
   state.playing=false; btnPlay.textContent='Play'; btnPlay.setAttribute('aria-pressed','false');
@@ -4181,7 +4193,7 @@ function frame(){
   if(state.playing){
     var sdt=dt*(TST.k||state.simSpeed), n=Math.min(400,Math.max(1,Math.ceil(sdt/0.05)));
     testTick(dt);                                        // a pre-count test in progress (HMI Pre-count tests tab)
-    m.extGen=(CR.pb.innerOpen?15000:0)+TST.gen;          // pass-box inner door open: a short burst of particles; smoke-test fog
+    m.extGen=pbGen(dt,sdt)+TST.gen;                       // pass-box transfer: a short burst of particles; smoke-test fog
     for(var i=0;i<n;i++){ RigModel.step(m,sdt/n); logTick(); }
     contamRoute(m.act.dv>0.5);
     var fl=flows(); showRibbons(fl);
